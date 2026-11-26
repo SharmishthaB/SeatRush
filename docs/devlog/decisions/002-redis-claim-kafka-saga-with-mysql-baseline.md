@@ -1,0 +1,12 @@
+# 002: Redis atomic seat claim + Kafka saga, with a MySQL-lock baseline
+- Date: 2026-11-24
+- Status: Accepted
+- Context: The core problem is preventing double-selling when thousands of requests hit the same seats at once (a race condition: two requests read "free" before either writes "sold").
+- Options considered:
+  - A. MySQL row locks (`SELECT ... FOR UPDATE`): simple and obviously correct. Con: lock waits pile up and the connection pool fills, so the database becomes the bottleneck.
+  - B. Waiting room -> Redis Lua script claims the seat atomically -> Kafka saga (booking, payment, notify) -> MySQL conditional update as the final guard, plus reconciliation. Con: more moving parts.
+  - C. Kafka single writer per event (requests queued and processed in order). Pro: no locks, fair by design. Con: users wait for an async result; harder UX and explanation.
+- Decision: Build A first as a measured baseline, then B as the final design.
+- Why (trade-offs): Research (AWS Builder, Hackernoon, techinterview.org, 2026-11-24) showed B is the common industry pattern: Redis+Lua for the atomic check, Kafka to smooth the spike (not to prevent oversells), and a database guard because Redis and MySQL can drift. Keeping A gives a real before/after comparison.
+- Consequences: Must handle idempotency (safe retries), hold expiry, compensation when payment fails, and Redis/MySQL reconciliation. More to build, but each piece is a defensible interview topic.
+- Interview angle: "Redis does the atomic claim in microseconds, Kafka absorbs the burst asynchronously, and MySQL keeps a conditional-update safety net. I measured it against a plain row-lock version to justify the extra complexity."

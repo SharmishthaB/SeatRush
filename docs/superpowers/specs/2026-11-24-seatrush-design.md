@@ -46,7 +46,7 @@ Data: MySQL (events, seats, orders, outbox, processed_events); Redis (inventory 
 - **Observability**: Micrometer + Prometheus + Grafana dashboard (my call; strong demo value).
 - **CI**: GitHub Actions — build, unit tests, Testcontainers integration tests (MySQL/Kafka/Redis), Docker image build.
 - **docker-compose up** runs everything locally.
-- **docs/adr/**: one ADR per decision (Redis vs DB locks, outbox, saga choreography vs orchestration, lazy expiry, why Kafka).
+- **docs/devlog/decisions/**: one ADR per decision (Redis vs DB locks, outbox, saga choreography vs orchestration, lazy expiry, why Kafka).
 
 ## Optional stretch (AI, only after the core is done)
 A small "ops assistant" (RAG over ADRs + Grafana metrics) — explicitly optional so it doesn't dilute the backend story.

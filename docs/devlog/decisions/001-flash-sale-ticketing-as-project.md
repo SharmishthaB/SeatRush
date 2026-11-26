@@ -1,0 +1,13 @@
+# 001: Build a flash-sale ticketing backend as the portfolio project
+- Date: 2026-11-24
+- Status: Accepted
+- Context: Needed one resume project for Backend / SDE roles that stands out (not a CRUD clone) and that I can defend in depth.
+- Options considered:
+  - Flash-sale ticketing: very high contention on a small inventory; easy to prove correctness with a load test. Con: ticketing is a common interview *question*, so a shallow version looks generic.
+  - Webhook delivery service: real infrastructure work (retries, dead-letter queues, request signing). Con: harder to demo with a single headline number.
+  - Campus resource booking: relatable story. Con: low concurrency, so fewer hard problems.
+  - Self-healing ops platform (Kafka + LangGraph agent): eye-catching. Con: hardest to defend in depth; dilutes the backend focus.
+- Decision: Flash-sale ticketing ("SeatRush").
+- Why (trade-offs): Web research said standout backend projects need a focused domain, real async flows, failure handling and measured numbers. Ticketing gives one provable claim: zero seats sold twice under heavy load.
+- Consequences: Depth matters more than features: load-test numbers, failure scenarios and documented trade-offs are required, not optional.
+- Interview angle: "I picked the hardest part of ticketing, many buyers racing for few seats, and proved with load tests that my design never oversells. That shows I handle concurrency and race conditions under contention."

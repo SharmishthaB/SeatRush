@@ -1,0 +1,12 @@
+# 004: Java 25 LTS with Spring Boot 4.x
+- Date: 2026-11-24
+- Status: Accepted
+- Context: Choosing the Java version and Spring Boot generation. I wanted the latest Java for less boilerplate.
+- Options considered:
+  - Java 21 + Spring Boot 3.x: older LTS. Con: Boot 3.5 (last 3.x) lost open-source support on 2026-06-30 (per a web source, not checked against Spring's own docs).
+  - Java 25 LTS + Spring Boot 4.x: records, pattern matching, sealed types; virtual threads no longer pinned by `synchronized` (JEP 491); Boot 4 supports Java 25.
+  - Java 26: newest, but not LTS, so less safe for library support.
+- Decision: Java 25 LTS + Spring Boot 4.x (latest stable, confirm exact version at setup).
+- Why (trade-offs): Newest LTS gives modern syntax and mature virtual threads; LTS is what employers run.
+- Consequences: Virtual threads enabled with `spring.threads.virtual.enabled=true`; their effect will be benchmarked rather than assumed.
+- Interview angle: "I chose the current LTS for modern, concise Java and virtual threads: cheap threads let the server handle many blocking requests without a huge thread pool."

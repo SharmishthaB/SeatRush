@@ -1,0 +1,11 @@
+# 003: Add Redis to the tech stack
+- Date: 2026-11-24
+- Status: Accepted
+- Context: Approach B (see 002) needs a very fast, atomic "check and claim" step for seat inventory and seat holds. Redis was not in my existing skill set.
+- Options considered:
+  - Redis + Lua script: a single atomic operation in memory; built-in key expiry (TTL) for seat holds. Con: a new technology to learn; data can drift from MySQL.
+  - MySQL only (row locks or a version column): no new technology. Con: slower under contention (the baseline will measure this).
+- Decision: Add Redis.
+- Why (trade-offs): It is the standard tool for this problem in the researched designs, it is easy to learn, and it is a valuable resume skill.
+- Consequences: A reconciliation job is needed to fix Redis/MySQL drift; Redis runs in Docker Compose.
+- Interview angle: "Redis runs Lua scripts atomically, no other command can interleave, so check-and-claim has no race window. A TTL gives seat holds automatic expiry."

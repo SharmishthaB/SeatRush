@@ -1,0 +1,12 @@
+# 005: Spring Boot over Quarkus / Micronaut
+- Date: 2026-11-26
+- Status: Accepted
+- Context: I am new to Spring Boot and asked whether another framework would be better.
+- Options considered:
+  - Spring Boot: the industry default; most jobs, tutorials and answers; already on my resume. Con: slower startup and more memory than the alternatives.
+  - Quarkus / Micronaut: fast startup, low memory, good for serverless. Con: much smaller job market and community; harder to learn from.
+  - Non-Java (Python, Go): Con: throws away my Java skills and splits the project story.
+- Decision: Spring Boot.
+- Why (trade-offs): Hiring demand and learning resources matter more for a student than startup time, which only matters in serverless or cost-sensitive cloud setups (sources: Rollbar, Vaadin, bswen blog, 2026; no India-specific data found).
+- Consequences: Build gently: start with the single baseline service, explaining each part before moving on.
+- Interview angle: "I picked Spring Boot because it is the standard for Java backends. I know Quarkus and Micronaut trade ecosystem size for faster startup, which suits serverless more than a long-running service like this."
