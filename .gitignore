@@ -1,0 +1,17 @@
+# Build output
+target/
+.mvn/wrapper/maven-wrapper.jar
+
+# Secrets
+.env
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# Personal Claude Code overrides
+.claude/settings.local.json

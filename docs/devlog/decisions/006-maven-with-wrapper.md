@@ -1,0 +1,12 @@
+# 006: Maven (via Maven Wrapper) as the build tool
+- Date: 2026-11-26
+- Status: Accepted
+- Context: Needed a build tool to fetch dependencies, compile, test and package the services. Maven was not installed on my machine.
+- Options considered:
+  - Maven: declarative `pom.xml`, fixed conventions, most common in Spring tutorials and enterprise jobs. Con: slower on large builds, verbose XML.
+  - Gradle: Kotlin build scripts, build caching, faster. Con: more flexible, so more to learn; fewer beginner Spring examples.
+  - Global Maven install vs Maven Wrapper: a global install must be set up on every machine; the wrapper (`mvnw`) downloads a pinned Maven version automatically.
+- Decision: Maven, run through the Maven Wrapper.
+- Why (trade-offs): Simplest to learn and explain; the wrapper gives the same Maven version on my laptop and in CI without installing anything.
+- Consequences: Always build with `./mvnw` (or `mvnw.cmd` on Windows), never a global `mvn`. The `.mvn/wrapper/` folder is committed.
+- Interview angle: "I used Maven for its convention-over-configuration simplicity, and the Maven Wrapper so builds are reproducible: every machine and the CI pipeline use the exact same Maven version."

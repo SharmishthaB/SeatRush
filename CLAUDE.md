@@ -7,8 +7,8 @@ This is an interview-ready portfolio project. The owner must be able to explain 
 - Design spec: `docs/superpowers/specs/2026-11-24-seatrush-design.md`
 - Current plan: `docs/superpowers/plans/2026-11-24-seatrush-m1-m2-foundation-baseline.md`
 - Commands (fill in as they come to exist):
-  - Start infra: not set up yet
-  - Build + test: not set up yet
+  - Start infra: `docker compose up -d` (needs `.env`, copy from `.env.example`; Docker Desktop must be running)
+  - Build + test: `.\mvnw.cmd test` (Windows) / `./mvnw test`
   - Load test: not set up yet
 
 ## Truthfulness (applies to every log, doc, bullet, and answer)
