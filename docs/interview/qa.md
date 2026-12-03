@@ -9,3 +9,8 @@
 - **Q: Why a sealed interface for events instead of a plain interface or an enum?** A: Each event carries different data (PaymentFailed has a reason), so an enum doesn't fit. Sealed means the compiler knows every type, so a switch that forgets a new event fails to compile instead of failing in production.
 - **Q: What does the Maven Wrapper protect you from?** A: "Works on my machine" builds. It pins the Maven version in the repo, so CI and every developer use the same one.
 - **Q: How do you keep database passwords out of Git?** A: Docker Compose reads them from a gitignored `.env` file; only `.env.example` with placeholders is committed. Compose refuses to start if a value is missing (`${VAR:?message}`).
+
+## CI (Task 2)
+- **Q: Your CI only runs unit tests on one module. How do you know it will catch real problems?** A: For now it proves the code compiles and the `common` tests pass on a clean Linux machine. From Task 3, `verify` also runs the integration tests against a real database, so CI covers the oversell tests too.
+- **Q: Why `verify` and not just `test`?** A: `verify` runs every phase up to and including integration-test checks and packaging, so a broken jar or a failing integration test fails CI. `test` stops before those.
+- **Q: What would you add to CI as the project grows?** A: A Docker image build per service, then caching and parallel module builds once build time becomes a problem (not measured yet).

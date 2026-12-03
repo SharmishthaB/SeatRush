@@ -1,0 +1,26 @@
+# CI: on every push and pull request, build all modules and run every test
+# on a clean Ubuntu machine, so "works on my machine" can't hide a broken build.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      # Temurin = Eclipse Adoptium's free OpenJDK build. cache: maven reuses
+      # downloaded dependencies between runs, so builds don't re-download the internet.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # Use the committed Maven Wrapper so CI runs the exact Maven version we run locally.
+      # -B = batch mode (no interactive prompts, no progress-bar noise in logs).
+      - name: Build and test
+        run: ./mvnw -B verify

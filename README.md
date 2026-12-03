@@ -22,5 +22,7 @@ Prerequisites: JDK 25 (with `JAVA_HOME` pointing to it) and Docker Desktop.
 ## Run tests
 `.\mvnw.cmd test` (Windows) or `./mvnw test`
 
+CI: GitHub Actions (`.github/workflows/ci.yml`) runs `./mvnw -B verify` on every push and pull request.
+
 ## Project log
 Decisions, bugs and learnings are recorded in `docs/devlog/` (index: `docs/devlog/README.md`).

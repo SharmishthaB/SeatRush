@@ -10,6 +10,7 @@
 
 ## Bugs
 - [001: JAVA_HOME points to deleted JDK](bugs/001-java-home-points-to-deleted-jdk.md): Maven Wrapper couldn't find Java; fixed system variable.
+- [002: mvnw not executable on Linux CI](bugs/002-mvnw-not-executable-on-linux-ci.md): Windows commit lost the executable bit; set with `git update-index --chmod=+x`.
 
 ## Other
 - [learnings.md](learnings.md)
