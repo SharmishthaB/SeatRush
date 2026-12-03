@@ -1,0 +1,12 @@
+# 009: Lock a per-user quota row to enforce the 4-seat limit
+- Date: 2026-12-03
+- Status: Accepted
+- Context: Each user may buy at most 4 seats per event, even when firing concurrent requests. The plan said "lock the seat row and check the count". That has a race condition: two purchases of *different* seats by the same user lock different seat rows, both count 3 owned seats, and both sell, leaving the user with 5. We need one lock that all purchases by the same user for the same event must wait on.
+- Options considered:
+  - Quota row: new table `user_event_quota(user_id, event_id, seats_bought)`. Upsert the row, then `SELECT ... FOR UPDATE` before locking the seat. Pro: standard pessimistic locking, one obvious lock per (user, event), fixed lock order (quota, then seat) avoids deadlocks. Con: one extra table and write per purchase.
+  - Lock the user's owned seats with `SELECT ... FOR UPDATE`: Pro: no new table. Con: with 0 owned seats there is no row to lock; InnoDB falls back to gap locks, which are subtle and deadlock-prone.
+  - MySQL `GET_LOCK('user:event')`: Pro: no table. Con: the lock belongs to the connection, not the transaction; with connection pooling a missed `RELEASE_LOCK` leaks it to another request.
+- Decision: Quota row.
+- Why (trade-offs): It is the simplest correct option and uses the same row-lock mechanism as the seat itself, so the whole baseline is one idea: "serialize on rows".
+- Consequences: Transactions run at READ COMMITTED to avoid gap locks around the upsert; correctness comes from the explicit row locks, not snapshot isolation. Lock order must always be quota then seat.
+- Interview angle: "A per-user limit is an invariant across several rows, so locking a single seat can't protect it. I gave the invariant its own row and lock it with SELECT FOR UPDATE, taking locks in a fixed order to prevent deadlocks."

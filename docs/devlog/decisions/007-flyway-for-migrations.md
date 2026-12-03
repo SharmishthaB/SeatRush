@@ -1,0 +1,12 @@
+# 007: Flyway for database migrations
+- Date: 2026-12-03
+- Status: Accepted
+- Context: The baseline service needs `seat` and `purchase` tables created the same way on my laptop, in CI and in test containers. Schema changes must be versioned and reviewable.
+- Options considered:
+  - Flyway: plain SQL files (`V1__init.sql`, `V2__...`) run in order on startup. Pro: you read and write real MySQL SQL, official `spring-boot-starter-flyway`, free Community edition. Con: MySQL needs the extra `flyway-mysql` module; undo scripts are paid, so rollbacks are new forward migrations.
+  - Liquibase: XML/YAML/SQL changelogs with preconditions and rollback blocks. Pro: database-agnostic, richer features. Con: more concepts; license moved from Apache 2.0 to FSL in Liquibase 5.0 (Sept 2025).
+  - Hibernate `ddl-auto=update`: schema generated from Java entities. Pro: zero setup. Con: not versioned, can't be reviewed, unsafe renames/drops; not used in production.
+- Decision: Flyway (Community).
+- Why (trade-offs): The project's correctness lives in SQL (row locks, conditional updates), so seeing the exact schema as SQL is easiest to explain. Liquibase's multi-database features don't help with one database.
+- Consequences: Never edit an applied migration; add `V2`, `V3`... Flyway records applied versions in `flyway_schema_history` and refuses to start if a checksum changes. Hibernate is set to `ddl-auto=validate` so it only checks entities match the schema.
+- Interview angle: "Schema is code, so I version it with Flyway migrations: ordered, immutable SQL scripts tracked in a history table, so every environment converges to the same schema reproducibly."

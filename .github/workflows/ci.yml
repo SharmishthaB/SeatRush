@@ -24,3 +24,7 @@ jobs:
       # -B = batch mode (no interactive prompts, no progress-bar noise in logs).
       - name: Build and test
         run: ./mvnw -B verify
+
+      # Proves each service's Dockerfile still builds (uses the jar from the step above).
+      - name: Build Docker images
+        run: docker build -t seatrush/baseline-service ./baseline-service

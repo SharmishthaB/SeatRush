@@ -1,0 +1,12 @@
+# 010: Reject an Idempotency-Key reused for a different request (422)
+- Date: 2026-12-03
+- Status: Accepted
+- Context: Bug 004 showed that a key reused with a different user, event or seat got the old stored result (e.g. "200 SOLD" for a seat the caller never bought). Idempotency should make *retries* safe, not let one request answer for another.
+- Options considered:
+  - A. Store user/event/seat with the key; on mismatch return 422 `IDEMPOTENCY_KEY_REUSED`. Pro: small change, catches every misuse, the same approach payment APIs such as Stripe use. Con: one extra comparison per lookup.
+  - B. Scope keys per user (primary key `(user_id, idempotency_key)`). Pro: users can't collide with each other. Con: schema change; still doesn't catch the same user reusing a key for another seat.
+  - C. Document as a limitation. Pro: no work. Con: the API can return a misleading success.
+- Decision: A.
+- Why (trade-offs): It fixes the whole class of misuse with no schema change; the `purchase` table already stored the request details.
+- Consequences: `Purchase.isSameRequest(...)` is checked in both places a stored result is returned (normal lookup and duplicate-key race). Regression test: `PurchaseApiIT.reusedKeyWithDifferentRequestReturns422`.
+- Interview angle: "Idempotency means the same request, repeated, has one effect. So the key is bound to the request it first described. A different request with that key is a client bug, and I reject it with 422 instead of returning a result that belongs to something else."

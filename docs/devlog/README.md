@@ -7,10 +7,16 @@
 - [004: Java 25 + Spring Boot 4](decisions/004-java-25-spring-boot-4.md): latest LTS, virtual threads.
 - [005: Spring Boot over Quarkus/Micronaut](decisions/005-spring-boot-over-alternatives.md): job demand and learning resources.
 - [006: Maven with wrapper](decisions/006-maven-with-wrapper.md): simple conventions, reproducible builds.
+- [007: Flyway for migrations](decisions/007-flyway-for-migrations.md): versioned plain-SQL schema over Liquibase / ddl-auto.
+- [008: Testcontainers for integration tests](decisions/008-testcontainers-for-integration-tests.md): real MySQL locking over H2.
+- [009: Quota row lock for per-user limit](decisions/009-quota-row-lock-for-per-user-limit.md): one lockable row per (user, event); fixes a race in the plan.
+- [010: Reject reused idempotency keys](decisions/010-reject-reused-idempotency-keys.md): 422 when a key comes back with a different user/event/seat.
 
 ## Bugs
 - [001: JAVA_HOME points to deleted JDK](bugs/001-java-home-points-to-deleted-jdk.md): Maven Wrapper couldn't find Java; fixed system variable.
 - [002: mvnw not executable on Linux CI](bugs/002-mvnw-not-executable-on-linux-ci.md): Windows commit lost the executable bit; set with `git update-index --chmod=+x`.
+- [003: Concurrency test ConnectException](bugs/003-concurrency-test-connect-exception.md): 1000 simultaneous connects overflowed the TCP accept queue; capped test in-flight requests.
+- [004: Reused idempotency keys leaked results](bugs/004-shared-idempotency-keys-leaked-results-across-tests.md): global keys shared across tests; exposed a key-reuse API gap.
 
 ## Other
 - [learnings.md](learnings.md)

@@ -8,7 +8,8 @@ This is an interview-ready portfolio project. The owner must be able to explain 
 - Current plan: `docs/superpowers/plans/2026-11-24-seatrush-m1-m2-foundation-baseline.md`
 - Commands (fill in as they come to exist):
   - Start infra: `docker compose up -d` (needs `.env`, copy from `.env.example`; Docker Desktop must be running)
-  - Build + test: `.\mvnw.cmd test` (Windows) / `./mvnw test`
+  - Build + test: `.\mvnw.cmd verify` (Windows) / `./mvnw verify` (runs unit + `*IT` integration tests; Docker must be running for Testcontainers)
+  - Run baseline service: `.\mvnw.cmd package -DskipTests`, then `docker compose up -d --build` (port 8080)
   - Load test: not set up yet
 
 ## Truthfulness (applies to every log, doc, bullet, and answer)

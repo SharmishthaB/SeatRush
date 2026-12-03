@@ -26,5 +26,6 @@
 
     <modules>
         <module>common</module>
+        <module>baseline-service</module>
     </modules>
 </project>

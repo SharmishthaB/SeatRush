@@ -1,0 +1,12 @@
+# 008: Testcontainers (real MySQL) for integration tests
+- Date: 2026-12-03
+- Status: Accepted
+- Context: The core claim, "never sells a seat twice", depends on MySQL InnoDB row locking. Integration tests must exercise that real behavior, locally and in CI.
+- Options considered:
+  - Testcontainers: each test run starts a throwaway `mysql:8.4` Docker container; Spring Boot's `@ServiceConnection` wires the datasource automatically. Pro: same engine as production, isolated, works on GitHub `ubuntu-latest` (Docker preinstalled). Con: Docker must be running locally; container startup adds seconds per run (not measured).
+  - H2 in-memory with MySQL mode: Pro: fast, no Docker. Con: not MySQL; locking and SQL dialect differ, so a passing concurrency test would prove nothing.
+  - The docker-compose MySQL: Pro: no new library. Con: tests share state with dev data, depend on compose being started, need extra CI setup.
+- Decision: Testcontainers with the MySQL module.
+- Why (trade-offs): A concurrency guarantee is only credible if tested against the real lock implementation. Startup cost is the price of a meaningful test.
+- Consequences: Docker Desktop must be running for `./mvnw verify`. Integration tests are named `*IT.java` and run by the Maven Failsafe plugin in the `verify` phase.
+- Interview angle: "I test against a real, disposable MySQL via Testcontainers instead of H2, because my correctness depends on InnoDB's `SELECT ... FOR UPDATE` semantics, and an in-memory fake would give false confidence."
