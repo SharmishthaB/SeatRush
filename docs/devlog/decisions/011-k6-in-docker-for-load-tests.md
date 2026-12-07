@@ -1,0 +1,13 @@
+# 011: k6 (run from the Docker image) for load tests
+- Date: 2026-12-07
+- Status: Accepted
+- Context: Task 4 needs a repeatable load test that drives the baseline service like a flash sale: requests arrive at a fixed, rising rate no matter how slow the server gets (open workload model), so overload and the 503 fail-fast path actually show up. k6 was proposed in the plan but not approved or installed.
+- Options considered:
+  - k6: JavaScript script, built-in `ramping-arrival-rate` executor (open model), single binary or `grafana/k6` Docker image, no change to the Maven build. Con: a second language (JS) in the repo.
+  - Gatling: Java DSL, open model by default (`rampUsersPerSec`). Con: adds a Maven plugin/dependency to the build; heavier setup.
+  - JMeter: mature, wide protocol support. Con: GUI/XML scripts, closed model by default (needs a plugin or experimental thread group for arrival rate).
+  - Install sub-choice: k6 via `winget` (native exe) vs the `grafana/k6` Docker image.
+- Decision: k6, run as the `grafana/k6` Docker image.
+- Why (trade-offs): open arrival-rate model built in; the script is short enough to defend line by line; nothing is installed on the dev machine or added to the build, and the same image can run in CI later. Accepted cost: a small JS file, and the load generator runs in Docker on the same machine as the service (it competes for CPU, so the numbers are a single-machine baseline, not a production capacity figure).
+- Consequences: load test lives in `loadtest/` as plain JS. Results depend on Docker Desktop resources; every number in `docs/metrics.md` must state the machine and that both sides ran in Docker. Comparing M2 vs later milestones stays fair only if the same script and machine are used.
+- Interview angle: "I used k6 with an open workload model (arrival-rate executor), because a closed model where virtual users wait for responses slows itself down when the server does. That's coordinated omission, and it hides the overload behaviour a flash sale actually creates."

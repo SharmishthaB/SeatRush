@@ -10,7 +10,7 @@ This is an interview-ready portfolio project. The owner must be able to explain 
   - Start infra: `docker compose up -d` (needs `.env`, copy from `.env.example`; Docker Desktop must be running)
   - Build + test: `.\mvnw.cmd verify` (Windows) / `./mvnw verify` (runs unit + `*IT` integration tests; Docker must be running for Testcontainers)
   - Run baseline service: `.\mvnw.cmd package -DskipTests`, then `docker compose up -d --build` (port 8080)
-  - Load test: not set up yet
+  - Load test: see `loadtest/README.md` (k6 via Docker, stack must be up)
 
 ## Truthfulness (applies to every log, doc, bullet, and answer)
 Only record what actually happened in this project. Never invent, exaggerate, or guess. Numbers must come from `docs/metrics.md`. If something is unconfirmed, label it "Suspected" or "not measured".

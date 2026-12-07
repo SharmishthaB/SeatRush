@@ -15,3 +15,5 @@
 - 2026-12-03: **Deadlock prevention**: always take locks in the same order (here: quota row, then seat row), so two transactions can't wait on each other in a cycle.
 - 2026-12-03: **Pass alone, fail in suite** (gotcha): almost always shared state between tests. Give each test its own data (here: unique eventId and keys).
 - 2026-12-03: **Spring Boot 4 + Testcontainers 2.0**: `org.testcontainers.mysql.MySQLContainer` (new package), artifact `testcontainers-mysql`; JSON is Jackson 3 (`tools.jackson.*`).
+- 2026-12-07: k6 `ramping-arrival-rate` can only start as many requests as it has free VUs. If latency is L seconds, max rate ≈ maxVUs / L. Check `dropped_iterations`: if it's non-zero, the target rate was not reached.
+- 2026-12-07: k6 in Docker on Windows: join the compose network (`--network <project>_default`) and use the service name, not `localhost`; Git Bash needs `MSYS_NO_PATHCONV=1` and `$(pwd -W)` for the volume path.

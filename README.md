@@ -42,5 +42,8 @@ Prerequisites: JDK 25 (with `JAVA_HOME` pointing to it) and Docker Desktop.
 
 CI: GitHub Actions (`.github/workflows/ci.yml`) runs `./mvnw -B verify` and builds the Docker image on every push and pull request.
 
+## Load test
+k6 (Docker) flash-sale script: see `loadtest/README.md`. Measured results: `docs/metrics.md`.
+
 ## Project log
 Decisions, bugs and learnings are recorded in `docs/devlog/` (index: `docs/devlog/README.md`).

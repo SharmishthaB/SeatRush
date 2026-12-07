@@ -1,0 +1,12 @@
+# 012: Pessimistic MySQL row locks as the measured baseline (Approach A)
+- Date: 2026-12-07
+- Status: Accepted
+- Context: SeatRush's target design (Redis claim + Kafka saga, decision 002) needs a "before" to be compared against. Approach A, one transaction with `SELECT ... FOR UPDATE` on the quota and seat rows (Task 3, decision 009), is the simplest design that cannot oversell. Task 4 measured it under flash-sale load.
+- Options considered:
+  - Pessimistic locks (`FOR UPDATE`): simple, correct by construction; con: every buyer holds a DB connection while waiting on a hot row.
+  - Optimistic locking (version column, retry on conflict): no lock waits; con: under heavy contention on the same 500 rows most attempts fail and retry, wasting work.
+  - Redis atomic claim (M3): takes contention off MySQL; con: two stores to keep consistent (needs outbox/reconciler).
+- Decision: keep pessimistic locks as the baseline and record its numbers; Redis claim arrives in M3.
+- Why (trade-offs): the baseline must be obviously correct so later speed-ups are compared against a trustworthy reference. Measured (docs/metrics.md, 2026-12-07): oversold 0; ~1,357 req/s achieved; p50 2.04s, p99 2.64s; 53.3% of requests returned 503.
+- Consequences: correctness held at load. The failure mode is fail-fast 503s, not hangs (Review Focus item 5 observed). Suspected bottleneck: the 20-connection Hikari pool (latency clusters at the 2s connection timeout); not proven with pool metrics. M3 must beat these numbers on the same script and machine.
+- Interview angle: "My baseline was boring on purpose: row locks can't oversell. Under load it stayed correct but shed over half the traffic as 503s, with latency pinned near the pool's 2s timeout. That told me the database connection, not the CPU, was the scarce resource, which is why the next step moves the hot-seat contention into Redis."

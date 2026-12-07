@@ -11,6 +11,8 @@
 - [008: Testcontainers for integration tests](decisions/008-testcontainers-for-integration-tests.md): real MySQL locking over H2.
 - [009: Quota row lock for per-user limit](decisions/009-quota-row-lock-for-per-user-limit.md): one lockable row per (user, event); fixes a race in the plan.
 - [010: Reject reused idempotency keys](decisions/010-reject-reused-idempotency-keys.md): 422 when a key comes back with a different user/event/seat.
+- [011: k6 in Docker for load tests](decisions/011-k6-in-docker-for-load-tests.md): open arrival-rate model, no build changes, grafana/k6 image.
+- [012: MySQL-lock baseline](decisions/012-mysql-lock-baseline.md): row locks kept as the measured reference; 0 oversold, 53% 503s at ~1.36k req/s.
 
 ## Bugs
 - [001: JAVA_HOME points to deleted JDK](bugs/001-java-home-points-to-deleted-jdk.md): Maven Wrapper couldn't find Java; fixed system variable.
