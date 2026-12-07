@@ -13,6 +13,10 @@
 - [010: Reject reused idempotency keys](decisions/010-reject-reused-idempotency-keys.md): 422 when a key comes back with a different user/event/seat.
 - [011: k6 in Docker for load tests](decisions/011-k6-in-docker-for-load-tests.md): open arrival-rate model, no build changes, grafana/k6 image.
 - [012: MySQL-lock baseline](decisions/012-mysql-lock-baseline.md): row locks kept as the measured reference; 0 oversold, 53% 503s at ~1.36k req/s.
+- [013: Compensate Redis hold on MySQL failure](decisions/013-compensate-redis-hold-on-mysql-failure.md): Redis claim first, release on MySQL error, TTL as backstop.
+- [014: Spring Data Redis + Spring Kafka](decisions/014-spring-data-redis-and-spring-kafka.md): Boot starters over raw clients.
+- [015: @Scheduled polling outbox relay](decisions/015-scheduled-polling-outbox-relay.md): SKIP LOCKED poller, at-least-once; Debezium is the upgrade.
+- [016: Redis key per held seat](decisions/016-redis-key-per-seat-hold.md): native TTL per hold, per-user sorted set cleaned lazily.
 
 ## Bugs
 - [001: JAVA_HOME points to deleted JDK](bugs/001-java-home-points-to-deleted-jdk.md): Maven Wrapper couldn't find Java; fixed system variable.
@@ -20,6 +24,8 @@
 - [003: Concurrency test ConnectException](bugs/003-concurrency-test-connect-exception.md): 1000 simultaneous connects overflowed the TCP accept queue; capped test in-flight requests.
 - [004: Reused idempotency keys leaked results](bugs/004-shared-idempotency-keys-leaked-results-across-tests.md): global keys shared across tests; exposed a key-reuse API gap.
 - [005: Load test passed when purchases broke](bugs/005-load-test-passed-when-purchases-broke.md): checks only guarded oversell; now require exactly 500 sold.
+- [006: Replay response differed by microseconds](bugs/006-replay-response-differed-by-microseconds.md): Instant had µs, TIMESTAMP(3) has ms; truncate before saving.
+- [007: Kafka ServiceConnection not found (Boot 4)](bugs/007-kafka-service-connection-not-found-boot4.md): bare spring-kafka lacks Boot 4's Kafka auto-config module; use the starter.
 
 ## Other
 - [learnings.md](learnings.md)

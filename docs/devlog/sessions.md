@@ -74,3 +74,34 @@ Say: "Read CLAUDE.md, docs/devlog/sessions.md and the current plan, then start T
 
 ### How to resume in a new session
 Say: "Read CLAUDE.md, docs/devlog/sessions.md and the spec, then plan M3 with the teaching approach."
+
+## 2026-12-07 (later): M3 plan + Tasks 1-3 (inventory-service)
+
+### Built
+- **M3 plan** `docs/superpowers/plans/2026-12-07-seatrush-m3-inventory-redis-outbox.md`, revised after two reviews (IN_PROGRESS reply, same-key race handling, EXPIRED replays, `.sh` DB init, batch/timeout settings).
+- Decisions 013 (Redis first, compensate on MySQL failure, TTL backstop), 014 (Spring Data Redis + Spring Kafka), 015 (@Scheduled polling outbox), 016 (key per held seat, per-user sorted set; corrected: Redis 7.4 does have `HEXPIRE`).
+- **Task 1**: new module `inventory-service` (port 8081). `claim.lua` / `release.lua`, `RedisInventory`. 1,000 parallel claims on 100 seats → exactly 100 holds.
+- **Task 2**: `POST /api/inventory/events/{eventId}/seats/{seatId}/hold`. `HoldService` (idempotency lookup → Redis claim → `HoldStore` writes hold + outbox row in one transaction → release on failure), 409 TAKEN/LIMIT_EXCEEDED/IN_PROGRESS, 422 key reuse, 400 on blank/too-long input. Seed + stats in `SeedController` (off in `prod`). Flyway `V1__init.sql` (seat, hold, outbox).
+- **Task 3**: `OutboxRelay` (@Scheduled 1s, batch 100, `FOR UPDATE SKIP LOCKED`, sends batch then waits 2s, stops at first synchronous send failure), topic `seat-events` (3 partitions, key = eventId), `max.block.ms: 2000`.
+- Tests: `.\mvnw.cmd -B -pl inventory-service -am verify` → RedisInventoryIT 8/8, HoldApiIT 13/13, OutboxRelayIT 3/3. Key tests were checked by breaking the code on purpose and watching them fail.
+- Bugs: 006 (replay `expiresAt` differed by microseconds; truncate to ms), 007 (Boot 4 needs `spring-boot-starter-kafka`, not bare `spring-kafka`). Learnings and qa.md updated.
+
+### Half-done
+- All work is **uncommitted** on branch `m3-inventory` (user's own `CLAUDE.md` / `loadtest/README.md` edits are also uncommitted).
+- **Task 4 not started**: compose + Dockerfile + `docker/mysql-init/01-inventory.sh`, CI build step, k6 `SERVICE=baseline|inventory` switch, baseline re-run, two inventory runs → `docs/metrics.md`, README / architecture / known-limitations / resume bullet.
+
+### Open bugs / gotchas
+- `docker-compose.yml` Kafka advertises `localhost:9092`; containers can't reach it. Task 4 needs a second internal listener (e.g. `kafka:19092`).
+- Creating `seatrush_inventory` needs an empty MySQL volume: `docker compose down -v` (deletes M2 load-test data; results are already in `docs/metrics.md`). Ask the user before running it.
+- Not checked: how Hibernate stores `Instant` (UTC assumed by `countDoubleHeldSeats`'s `NOW(3)`); verify against the compose stack.
+- Relay can reorder events after a partial failure (fine for SeatHeld only; revisit in M4).
+- Every hold request does one MySQL idempotency read; measure its effect in Task 4.
+- `CLAUDE.md` "Current plan" still points to the M1-M2 plan (not edited: user has uncommitted changes there).
+- Baseline module not re-run this session (code unchanged).
+
+### Next step
+- Ask whether to commit Tasks 1-3 (suggested: `feat: inventory-service with Redis Lua seat claim`, `feat: hold API with transactional outbox and compensation`, `feat: polling outbox relay to Kafka`, `docs: M3 plan and decisions 013-016`).
+- Then Task 4, after the user OKs `docker compose down -v`.
+
+### How to resume in a new session
+Say: "Read CLAUDE.md, docs/devlog/sessions.md and the M3 plan, then start Task 4 with the teaching approach."

@@ -1,0 +1,12 @@
+# 013: Compensate the Redis hold when the MySQL write fails (TTL as the backstop)
+- Date: 2026-12-07
+- Status: Accepted
+- Context: In M3 a hold is written to two stores: Redis (the atomic claim) and MySQL (hold row + outbox row). They cannot share one transaction, so a failure between the two steps can leave a seat claimed in Redis with no MySQL record and no `SeatHeld` event.
+- Options considered:
+  - Redis first, then MySQL; on MySQL failure run a release Lua script (compensation). If the process crashes before compensating, the hold's 5-minute TTL frees the seat. Pro: Redis absorbs the contention; MySQL only takes writes (and locks) from winners. Con: a short window where Redis and MySQL disagree.
+  - MySQL first, then Redis. Pro: the durable record always exists first. Con: every request (including the ~99% losers) hits MySQL again, which is the bottleneck measured in M2 (decision 012).
+  - Redis only, publish to Kafka directly, no outbox. Pro: fewest parts. Con: a crash after the claim loses the event for good (dual-write problem).
+- Decision: Redis first, compensate on MySQL failure, TTL as backstop.
+- Why (trade-offs): Only winners write to MySQL, which is the whole point of adding Redis. Every request still does one indexed, lock-free read of its `Idempotency-Key` before the claim (to replay retries); whether that read matters under load is measured in M3 Task 4. The disagreement window is bounded by the TTL and can't cause an oversell, because Redis is the single gate for claims.
+- Consequences: Redis is the source of truth for "is this seat claimable"; MySQL is the durable record. Leftover drift (crash between steps) is cleaned up by the M6 reconciler. Release must only delete a hold that still belongs to this orderRef.
+- Interview angle: "Two databases can't share a transaction, so I ordered the writes: cheap atomic claim in Redis first, durable write plus outbox in MySQL second, and a compensating release if the second fails. A TTL bounds the damage from a crash between the two."

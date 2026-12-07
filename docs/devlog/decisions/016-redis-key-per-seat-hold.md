@@ -1,0 +1,11 @@
+# 016: One Redis key per held seat, per-user holds in a sorted set
+- Date: 2026-12-07
+- Status: Accepted
+- Context: The Lua claim must check "seat free" and "user under 4 seats" and create a hold that expires after 5 minutes.
+- Options considered:
+  - Key per seat: `hold:{eventId}:{seatId}` = orderRef with `EX 300`; known seats in a set `seats:{eventId}`; a user's holds in a sorted set `user:{eventId}:{userId}` scored by expiry time. Pro: Redis expires each hold natively; easy to read. Con: many small keys.
+  - One hash per event (`seat -> holder`). Pro: one key per event. Con: per-field expiry exists only since Redis 7.4 (`HEXPIRE`), is newer and less documented, and adds a second expiry mechanism to explain; older Redis would need timestamps and manual checks.
+- Decision: Key per seat.
+- Why (trade-offs): A key per hold with `SET ... EX` is the long-standing, widely documented pattern and the simplest correct way to expire holds. The per-user sorted set is cleaned lazily inside the script (`ZREMRANGEBYSCORE` of expired entries before `ZCARD`), so the limit never counts expired holds.
+- Consequences: All keys of one event share the `{eventId}` hash tag, so one script's keys would stay on the same slot if we moved to Redis Cluster. More keys in memory (tiny at 500 seats).
+- Interview angle: "Each hold is its own key with a TTL, so expiry is Redis's job, not mine. The per-user limit uses a sorted set scored by expiry and is cleaned lazily in the same atomic script."
