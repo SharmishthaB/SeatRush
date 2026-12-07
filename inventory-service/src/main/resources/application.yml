@@ -13,6 +13,12 @@ spring:
       # Same pool settings as the baseline, so the M2 vs M3 comparison is fair.
       maximum-pool-size: 20
       connection-timeout: 2000
+  kafka:
+    producer:
+      # Kafka 3+ clients already default to acks=all and idempotence=true; only cap how long
+      # send() may block on a missing broker, since the relay holds a DB transaction meanwhile.
+      properties:
+        max.block.ms: 2000
   jpa:
     hibernate:
       ddl-auto: validate
@@ -20,3 +26,6 @@ spring:
 seatrush:
   hold-ttl-seconds: 300
   user-limit: 4
+  outbox:
+    poll-ms: 1000
+    batch-size: 100
