@@ -58,6 +58,7 @@ export function teardown(data) {
   console.log(`stats: ${JSON.stringify(stats)}`);
   check(stats, {
     'oversold is 0': (s) => s.oversold === 0,
-    'sold never exceeds seats': (s) => s.sold <= SEATS,
+    // Exactly SEATS: fewer means purchases broke (e.g. all 500s), more means oversold.
+    'all seats sold exactly once': (s) => s.sold === SEATS,
   });
 }

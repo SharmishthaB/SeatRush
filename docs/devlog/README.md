@@ -19,6 +19,7 @@
 - [002: mvnw not executable on Linux CI](bugs/002-mvnw-not-executable-on-linux-ci.md): Windows commit lost the executable bit; set with `git update-index --chmod=+x`.
 - [003: Concurrency test ConnectException](bugs/003-concurrency-test-connect-exception.md): 1000 simultaneous connects overflowed the TCP accept queue; capped test in-flight requests.
 - [004: Reused idempotency keys leaked results](bugs/004-shared-idempotency-keys-leaked-results-across-tests.md): global keys shared across tests; exposed a key-reuse API gap.
+- [005: Load test passed when purchases broke](bugs/005-load-test-passed-when-purchases-broke.md): checks only guarded oversell; now require exactly 500 sold.
 
 ## Other
 - [learnings.md](learnings.md)
