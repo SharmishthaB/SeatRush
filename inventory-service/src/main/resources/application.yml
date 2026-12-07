@@ -1,0 +1,22 @@
+# Credentials are NOT in this file. Set them as environment variables:
+# SPRING_DATASOURCE_URL/USERNAME/PASSWORD, SPRING_DATA_REDIS_HOST, SPRING_KAFKA_BOOTSTRAP_SERVERS.
+server:
+  port: 8081
+spring:
+  application:
+    name: inventory-service
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    hikari:
+      # Same pool settings as the baseline, so the M2 vs M3 comparison is fair.
+      maximum-pool-size: 20
+      connection-timeout: 2000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+seatrush:
+  hold-ttl-seconds: 300
+  user-limit: 4
