@@ -14,6 +14,12 @@
     <artifactId>inventory-service</artifactId>
 
     <dependencies>
+        <!-- Shared event records (SeatHeld). -->
+        <dependency>
+            <groupId>dev.seatrush</groupId>
+            <artifactId>common</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>

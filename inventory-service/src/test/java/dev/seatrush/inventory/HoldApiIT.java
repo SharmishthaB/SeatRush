@@ -1,0 +1,218 @@
+package dev.seatrush.inventory;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mockingDetails;
+
+import java.net.http.HttpResponse;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+
+import tools.jackson.databind.json.JsonMapper;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Import(TestcontainersConfig.class)
+class HoldApiIT {
+
+    @LocalServerPort int port;
+    @Autowired JsonMapper json;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired RedisInventory redis;
+    @MockitoSpyBean HoldStore store; // real by default; one test makes it fail
+    @MockitoSpyBean HoldRepository holds; // real by default; one test hides a saved row
+    InventoryApi api;
+    String eventId;
+
+    @BeforeEach
+    void setUp() {
+        api = new InventoryApi(port, json);
+        eventId = UUID.randomUUID().toString(); // fresh event per test = no shared state
+    }
+
+    /** Idempotency keys are global, so each test makes its own unique ones. */
+    private String key(String name) {
+        return eventId + "-" + name;
+    }
+
+    private int outboxRows() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM outbox WHERE aggregate_id = ?", Integer.class, eventId);
+    }
+
+    @Test
+    void holdReturnsOrderRefAndWritesOutboxRow() {
+        String seatId = api.seed(eventId, 1).getFirst();
+
+        var res = api.hold(eventId, seatId, "user-1", key("k1"));
+
+        assertThat(res.statusCode()).as(res.body()).isEqualTo(200);
+        var body = api.body(res);
+        assertThat(body.get("status").asString()).isEqualTo("HELD");
+        assertThat(body.get("seatId").asString()).isEqualTo(seatId);
+        String payload = jdbc.queryForObject("SELECT payload FROM outbox WHERE aggregate_id = ?", String.class, eventId);
+        assertThat(json.readTree(payload).get("orderRef").asString()).isEqualTo(body.get("orderRef").asString());
+        assertThat(api.stats(eventId).get("held").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void retrySameKeyReturnsSameHold() {
+        String seatId = api.seed(eventId, 1).getFirst();
+        var first = api.hold(eventId, seatId, "user-1", key("k1"));
+        var retry = api.hold(eventId, seatId, "user-1", key("k1"));
+
+        assertThat(retry.statusCode()).isEqualTo(200);
+        assertThat(api.body(retry)).isEqualTo(api.body(first));
+        assertThat(outboxRows()).isEqualTo(1);
+    }
+
+    @Test
+    void concurrentRetrySameKeyReturnsSameHold() throws Exception {
+        String seatId = api.seed(eventId, 1).getFirst();
+        List<Future<HttpResponse<String>>> calls = new ArrayList<>();
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (int i = 0; i < 10; i++) calls.add(pool.submit(() -> api.hold(eventId, seatId, "user-1", key("k1"))));
+        }
+
+        List<String> orderRefs = new ArrayList<>();
+        for (var call : calls) {
+            var res = call.get();
+            if (res.statusCode() == 200) orderRefs.add(api.body(res).get("orderRef").asString());
+            else {
+                assertThat(res.statusCode()).as(res.body()).isEqualTo(409);
+                assertThat(api.body(res).get("error").asString()).isEqualTo("IN_PROGRESS");
+            }
+        }
+        assertThat(orderRefs).isNotEmpty();
+        assertThat(orderRefs).containsOnly(orderRefs.getFirst());
+        assertThat(api.stats(eventId).get("holdRows").asInt()).isEqualTo(1);
+        assertThat(outboxRows()).isEqualTo(1);
+    }
+
+    @Test
+    void sameKeyTwoUsersConcurrentlyNeverSharesHold() throws Exception {
+        for (int round = 0; round < 10; round++) { // repeat to make the race likely
+            List<String> seats = api.seed(eventId, 2);
+            String sharedKey = key("shared-" + round);
+            Future<HttpResponse<String>> a, b;
+            try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+                a = pool.submit(() -> api.hold(eventId, seats.get(0), "alice-" + UUID.randomUUID(), sharedKey));
+                b = pool.submit(() -> api.hold(eventId, seats.get(1), "bob-" + UUID.randomUUID(), sharedKey));
+            }
+            var statuses = List.of(a.get().statusCode(), b.get().statusCode());
+            assertThat(statuses).containsExactlyInAnyOrder(200, 422);
+
+            // The loser's seat must be free again in Redis, not stuck for 5 minutes.
+            String loserSeat = a.get().statusCode() == 422 ? seats.get(0) : seats.get(1);
+            var other = api.hold(eventId, loserSeat, "carol-" + UUID.randomUUID(), key("carol-" + round));
+            assertThat(other.statusCode()).as(other.body()).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void keyRacePastLookupReleasesLoserAndReturns422() {
+        List<String> seats = api.seed(eventId, 2);
+        api.hold(eventId, seats.get(0), "alice", key("k1"));
+        // Simulate bob's lookup running before alice's commit: the first lookup misses, later ones are real.
+        // Repositories are interfaces, so "real method" means the spy's default answer (delegate to the real bean).
+        var real = mockingDetails(holds).getMockCreationSettings().getDefaultAnswer();
+        doReturn(Optional.empty()).doAnswer(real).when(holds).findByIdempotencyKey(anyString());
+
+        var bob = api.hold(eventId, seats.get(1), "bob", key("k1"));
+
+        assertThat(bob.statusCode()).as(bob.body()).isEqualTo(422);
+        assertThat(api.hold(eventId, seats.get(1), "carol", key("k2")).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void invalidHeadersReturn400WithoutClaiming() {
+        String seatId = api.seed(eventId, 1).getFirst();
+        assertThat(api.hold(eventId, seatId, "user-1", "k".repeat(65)).statusCode()).isEqualTo(400);
+        assertThat(api.hold(eventId, seatId, " ", key("k1")).statusCode()).isEqualTo(400);
+        assertThat(redis.countHolds(eventId)).isZero();
+    }
+
+    @Test
+    void retryAfterExpiryReportsExpired() {
+        String seatId = api.seed(eventId, 1).getFirst();
+        api.hold(eventId, seatId, "user-1", key("k1"));
+        // Time computed in SQL: a java.sql.Timestamp would be shifted by the JVM's time zone.
+        jdbc.update("UPDATE hold SET expires_at = UTC_TIMESTAMP(3) - INTERVAL 1 HOUR WHERE idempotency_key = ?", key("k1"));
+
+        var retry = api.hold(eventId, seatId, "user-1", key("k1"));
+
+        assertThat(retry.statusCode()).isEqualTo(200);
+        assertThat(api.body(retry).get("status").asString()).isEqualTo("EXPIRED");
+    }
+
+    @Test
+    void reusedKeyDifferentSeatReturns422() {
+        List<String> seats = api.seed(eventId, 2);
+        api.hold(eventId, seats.get(0), "user-1", key("k1"));
+
+        var res = api.hold(eventId, seats.get(1), "user-1", key("k1"));
+
+        assertThat(res.statusCode()).isEqualTo(422);
+    }
+
+    @Test
+    void takenSeatReturns409() {
+        String seatId = api.seed(eventId, 1).getFirst();
+        api.hold(eventId, seatId, "user-1", key("k1"));
+
+        var res = api.hold(eventId, seatId, "user-2", key("k2"));
+
+        assertThat(res.statusCode()).isEqualTo(409);
+        assertThat(api.body(res).get("error").asString()).isEqualTo("TAKEN");
+    }
+
+    @Test
+    void fifthSeatReturns409LimitExceeded() {
+        List<String> seats = api.seed(eventId, 5);
+        for (int i = 0; i < 4; i++) {
+            assertThat(api.hold(eventId, seats.get(i), "user-1", key("k" + i)).statusCode()).isEqualTo(200);
+        }
+
+        var res = api.hold(eventId, seats.get(4), "user-1", key("k4"));
+
+        assertThat(res.statusCode()).isEqualTo(409);
+        assertThat(api.body(res).get("error").asString()).isEqualTo("LIMIT_EXCEEDED");
+    }
+
+    @Test
+    void unknownSeatReturns404() {
+        api.seed(eventId, 1);
+        assertThat(api.hold(eventId, "no-such-seat", "user-1", key("k1")).statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void missingHeadersReturn400() {
+        String seatId = api.seed(eventId, 1).getFirst();
+        assertThat(api.hold(eventId, seatId, null, key("k1")).statusCode()).isEqualTo(400);
+        assertThat(api.hold(eventId, seatId, "user-1", null).statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    void mysqlFailureReleasesRedisHold() {
+        String seatId = api.seed(eventId, 1).getFirst();
+        doThrow(new IllegalStateException("simulated MySQL failure")).when(store).save(any());
+
+        var failed = api.hold(eventId, seatId, "user-1", key("k1"));
+        assertThat(failed.statusCode()).isGreaterThanOrEqualTo(500);
+        assertThat(redis.countHolds(eventId)).isZero();
+    }
+}
