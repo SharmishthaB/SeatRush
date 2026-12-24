@@ -54,16 +54,16 @@ flowchart LR
     API -->|1. key already used?| DB[(MySQL<br/>hold + outbox)]
     API -->|2. claim.lua, atomic| R[(Redis<br/>seats, holds with TTL)]
     API -->|3. winner only:<br/>hold + outbox row, one transaction| DB
-    API -.->|MySQL write failed:<br/>release.lua| R
+    API -.->|save never started or key clash:<br/>release.lua| R
     Relay[OutboxRelay<br/>polls every 1s] -->|4. unsent rows| DB
     Relay -->|5. SeatHeld, key = eventId| K[[Kafka<br/>seat-events]]
 ```
 
 ### Components
-- **HoldService**: idempotency lookup → Redis claim → save → release if the save fails (decision 013).
+- **HoldService**: idempotency lookup → Redis claim → save. It frees the seat only if the save certainly didn't happen; otherwise the 5-minute TTL does (decisions 013, 018).
 - **RedisInventory**: runs `claim.lua` / `release.lua`. One script checks the seat, checks the 4-seat limit and sets the hold, so nothing can run in between.
 - **HoldStore**: writes the hold and its outbox row in one MySQL transaction.
-- **OutboxRelay**: sends unsent rows to Kafka, at-least-once (decision 015).
+- **OutboxRelay**: sends unsent rows to Kafka, at-least-once (decision 015). Uses READ COMMITTED and one 2s deadline per batch, so a slow Kafka doesn't block new holds (bug 010).
 
 ### Data
 | Store | Key or table | Purpose |

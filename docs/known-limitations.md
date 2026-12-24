@@ -10,7 +10,7 @@ Honest list of shortcuts, gaps, and what I would do next.
 
 ## Inventory service (M3)
 - **It holds seats but doesn't sell them.** A hold expires after 5 minutes and nothing turns it into a booking yet. Next: the payment and booking saga (M4).
-- **Redis and MySQL can disagree for up to 5 minutes.** If the process dies between the Redis claim and the MySQL write, the seat stays blocked until the TTL frees it. Next: a reconciler (M6).
+- **Redis and MySQL can disagree for up to 5 minutes.** If the process dies between the Redis claim and the MySQL write, the seat stays blocked until the TTL frees it. The same happens after a MySQL error whose outcome is unknown (decision 018). Next: a reconciler (M6).
 - **Losing Redis data loses the live holds.** Compose gives Redis no volume, and nothing rebuilds holds or seat lists from MySQL. A held seat could then be claimed again once seats are re-seeded.
 - **Every hold request reads MySQL first** (idempotency lookup), so losers still use a pooled connection. It caused no 503s in the M3 runs; the limit was not measured.
 - **Outbox delivery is at-least-once and can reorder after a partial failure.** Consumers must deduplicate (M4). Sent rows are never deleted.

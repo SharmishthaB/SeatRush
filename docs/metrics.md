@@ -57,3 +57,6 @@ k6 exited 0 in all four runs. Outbox after the inventory runs: 500 rows per run,
 - **Almost all inventory requests are losers** (409). They do one MySQL read and one Redis script; only 500 requests per run wrote to MySQL.
 - One laptop, two runs each, with k6 sharing the 4 CPUs. Kafka showed 69-82% of one CPU in three of the four mid-run snapshots, including both baseline runs, which don't use it. Cause not investigated.
 - Today's baseline was slower than M2's recorded run (1,357 req/s, 53.3% 503s). Suspected: the extra containers now running. Compare inventory with today's baseline.
+
+### Check after fixing bugs 009-011 (2026-12-24)
+One inventory run, same command, load and machine, on a freshly rebuilt service: held 500, holdRows 500, doubleHeld 0; 148,965 requests (2,457 req/s average); 500 / 148,463 / 0 for 200 / 409 / 503; p50 1.28ms, p95 28.7ms, p99 99.9ms; 986 dropped iterations; k6 exit 0. This shows the fixes didn't slow the service down. It is faster than the two runs above, but with one run we can't say the fixes are the reason. The table above stays the recorded comparison.

@@ -28,3 +28,7 @@
 - 2026-12-24: **`localhost` vs `127.0.0.1` for MySQL tools** (gotcha): `localhost` uses the Unix socket, `127.0.0.1` forces TCP. A healthcheck should use the same path as the real clients.
 - 2026-12-24: **Docker init scripts** (gotcha): files in `/docker-entrypoint-initdb.d` run only when the data volume is empty. Changing them later has no effect until `docker compose down -v`.
 - 2026-12-24: **Offered vs completed load**: a ramp from 0 to 5,000/s over 60s offers about 150,000 requests, an average of 2,500/s. A service that keeps up will show about 2,500 req/s, so that number is the test's ceiling, not the service's.
+- 2026-12-24: **Gap lock** (gotcha): at MySQL's default REPEATABLE READ, `SELECT ... FOR UPDATE` on a range also locks the empty space where new rows would go, so inserts wait. READ COMMITTED doesn't do this.
+- 2026-12-24: **Unknown outcome**: a database error after "commit" was sent doesn't tell you whether it was saved. Only undo work when you know it wasn't.
+- 2026-12-24: **Shared deadline**: a `.get(2s)` inside a loop can wait 2s per item. Compute one deadline before the loop and wait only for the time left.
+- 2026-12-24: **Slow is different from down**: test a dependency that never answers (`docker pause`), not only one that fails at once.
