@@ -105,3 +105,40 @@ Say: "Read CLAUDE.md, docs/devlog/sessions.md and the spec, then plan M3 with th
 
 ### How to resume in a new session
 Say: "Read CLAUDE.md, docs/devlog/sessions.md and the M3 plan, then start Task 4 with the teaching approach."
+
+## 2026-12-24: M3 Task 4 + audit fixes
+
+### Built
+- **M3 Tasks 1-3** were already committed before this session (`218e686` to `a9b81bb`).
+- **Task 4** (`75b02de`, `a48f874`, `1d5d12f`): `inventory-service` runs in Compose with its own database `seatrush_inventory`. Second Kafka listener `kafka:19092` for containers (decision 017). CI builds both images and boots the stack from an empty volume. `loadtest/flash-sale.js` takes `SERVICE=baseline|inventory`.
+- **Measured** (`docs/metrics.md`, two runs each, same load and laptop): 503s 71% → 0%, p99 3.79s / 4.45s → 477ms / 294ms, no seat sold or held twice. The baseline completes a purchase; inventory only holds a seat. Maximum throughput: not measured.
+- **Bug 008**: the MySQL healthcheck passed during first-boot setup, so the baseline crashed; it now pings 127.0.0.1.
+- **Whole-repo audit**, 11 findings, all fixed:
+  - Bug 009 / decision 018: a lost commit reply could double-hold a seat. The seat is now freed only when the save certainly didn't happen; otherwise the 5-minute TTL frees it (replaces part of 013).
+  - Bug 010: a slow Kafka blocked new holds for about 14.6s (gap locks + 2s wait per row); now under 0.1s in the same experiment.
+  - Bug 011: a frozen Redis meant 60s and a 500; now 2s and a 503.
+  - Bugs 012-015: ambiguous order refs, baseline 500 on long input, IDs ignoring case (Flyway `V2` in both services), slow outbox drain.
+  - Decision 019: event type sent as the Kafka header `eventType`. Compose ports bound to 127.0.0.1. `SeatEventTest` deleted (it only tested itself).
+- Tests: `.\mvnw.cmd verify` → baseline-service 9/9, inventory-service 31/31. `common` has no tests now.
+- `CLAUDE.md` updated and trimmed (`14d258b`). New rule: no `docs:` commits.
+
+### Half-done
+- Nothing in progress. M3 is complete on branch `m3-inventory`, but **not pushed or merged**.
+
+### Open bugs / gotchas
+- No known open bugs.
+- The CI "Smoke test the Compose stack" step has never run on GitHub; it first runs on push.
+- Four unpushed commits still use `docs:` (`a9b81bb`, `1d5d12f`, `0606ab6`, `f01ce69`). The user left them for now; renaming is easiest before pushing.
+- After an unclear MySQL error, a seat can stay blocked for up to 5 minutes (accepted in decision 018).
+- Single load runs vary a lot (p99 100ms and 344ms in the two post-fix checks). Quote the two-run table instead.
+- The baseline was not re-run at full load after its fixes (long-input checks, case-sensitive IDs).
+- Small audit items not done: containers run as root, CI runs twice on pull requests, seeding with a too-long event ID returns 500, seeding does one extra read per seat.
+- `README.md` still has a few garbled characters in the baseline API table.
+- The Compose stack was left running: `docker compose down` stops it and keeps the data.
+
+### Next step
+- Ask whether to push `m3-inventory`, check that CI is green, then merge to `main`.
+- Then write the M4 plan (booking saga, mock payment, compensation, dead-letter topic), per the spec. Consumers must deduplicate (delivery is at-least-once) and read the `eventType` header. Ask the user before new choices.
+
+### How to resume in a new session
+Say: "Read CLAUDE.md, docs/devlog/sessions.md and the spec, then plan M4 with the teaching approach."
