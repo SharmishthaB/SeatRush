@@ -7,6 +7,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -122,6 +123,38 @@ class OutboxRelayIT {
         verify(kafka, times(1)).send(anyString(), any(), any());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM outbox WHERE aggregate_id = ? AND sent_at IS NULL",
                 Integer.class, eventId)).isEqualTo(2);
+        reset(kafka);
+    }
+
+    /** Regression test for bug 010: the relay's read must not lock the gap where new outbox rows go. */
+    @Test
+    void slowKafkaDoesNotBlockNewHolds() throws Exception {
+        List<String> seats = api.seed(eventId, 2);
+        api.hold(eventId, seats.get(0), "user-1", eventId + "-k1");
+        doReturn(new CompletableFuture<>()).when(kafka).send(anyString(), any(), any()); // never confirmed
+        clearInvocations(kafka);
+
+        var relaying = CompletableFuture.supplyAsync(relay::relayBatch);
+        verify(kafka, timeout(5000).atLeastOnce()).send(anyString(), any(), any()); // rows are locked now
+        var hold = api.hold(eventId, seats.get(1), "user-2", eventId + "-k2");
+
+        assertThat(hold.statusCode()).as(hold.body()).isEqualTo(200);
+        assertThat(relaying).as("hold finished while the relay was still waiting").isNotDone();
+        relaying.get();
+        reset(kafka);
+    }
+
+    /** Regression test for bug 010: one shared 2s wait per batch, not 2s per row. */
+    @Test
+    void unconfirmedBatchWaitsOnce() {
+        List<String> seats = api.seed(eventId, 4);
+        for (int i = 0; i < 4; i++) api.hold(eventId, seats.get(i), "user-1", eventId + "-k" + i);
+        doReturn(new CompletableFuture<>()).when(kafka).send(anyString(), any(), any());
+
+        long start = System.nanoTime();
+        assertThat(relay.relayBatch()).isZero();
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5)); // 4 x 2s = 8s before
         reset(kafka);
     }
 }

@@ -15,6 +15,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -41,7 +42,9 @@ public class OutboxRelay {
     /** Sends the whole batch first, then waits, so a slow Kafka costs ~2s per batch, not 2s per row. Returns rows sent. */
     // shortcut: sent rows are never deleted; add a cleanup job when the outbox table size matters.
     @Scheduled(fixedDelayString = "${seatrush.outbox.poll-ms}")
-    @Transactional
+    // READ_COMMITTED: MySQL's default level would also lock the gap where new outbox rows go,
+    // so every new hold would wait until this transaction ends (bug 010).
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public int relayBatch() {
         List<OutboxEvent> batch = outbox.findBatchToSend(batchSize);
         List<CompletableFuture<SendResult<String, String>>> sends = new ArrayList<>();
@@ -57,10 +60,11 @@ public class OutboxRelay {
 
         int sent = 0;
         Instant now = Instant.now();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2); // shared by the whole batch
         for (int i = 0; i < sends.size(); i++) {
             OutboxEvent row = batch.get(i);
             try {
-                sends.get(i).get(2, TimeUnit.SECONDS);
+                sends.get(i).get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
                 row.markSent(now); // flushed on commit
                 sent++;
             } catch (ExecutionException | TimeoutException e) {
