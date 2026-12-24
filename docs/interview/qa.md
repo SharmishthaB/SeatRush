@@ -48,3 +48,8 @@
 - **Q: Your save to MySQL throws an exception. Do you free the seat in Redis?** A: Only if I know nothing was saved, for example when no transaction could start. If the connection died during commit, MySQL may have saved the hold, so I leave the seat blocked and the 5-minute TTL frees it.
 - **Q: Does a Kafka outage affect buyers?** A: It did at first: the relay's locking read blocked outbox inserts, so holds waited about 14.6s with Kafka frozen. Now the relay uses READ COMMITTED and one 2-second deadline per batch. In the same experiment, holds took under 0.1s and all events went out once Kafka returned.
 - **Q: How did you test a dependency that hangs instead of failing?** A: For Redis, the test pauses the real container. For Kafka, `send` returns a future that never completes. I also paused both on the running stack and timed real requests.
+
+## M3 audit fixes, part 2 (bugs 012-015, decision 019)
+- **Q: Why a new Flyway migration instead of editing V1?** A: Flyway stores a checksum of every migration it has run. Editing V1 would fail validation on any database that already ran it, so changes always go in a new version.
+- **Q: Your relay now loops. Can it loop forever?** A: It continues only while every row of a full batch was sent, so any failure ends it. It could run for a long time if new rows arrived faster than it sends them, but each batch is a separate transaction, so its locks are still released.
+- **Q: Why did you delete a test?** A: It tested a function that existed only in the test file, so no change to real behaviour could make it fail. M4's real `switch` over the sealed interface gives the same compile-time check.

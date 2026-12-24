@@ -19,6 +19,7 @@
 - [016: Redis key per held seat](decisions/016-redis-key-per-seat-hold.md): native TTL per hold, per-user sorted set cleaned lazily.
 - [017: Two Kafka listeners](decisions/017-two-kafka-listeners.md): `localhost:9092` for the host, `kafka:19092` for containers.
 - [018: Free a hold only when the save never started](decisions/018-release-hold-only-when-save-never-started.md): when unsure, let the TTL free the seat; replaces part of 013.
+- [019: Event type as a Kafka header](decisions/019-event-type-as-kafka-header.md): lets consumers tell events with identical fields apart.
 
 ## Bugs
 - [001: JAVA_HOME points to deleted JDK](bugs/001-java-home-points-to-deleted-jdk.md): Maven Wrapper couldn't find Java; fixed system variable.
@@ -32,6 +33,10 @@
 - [009: Lost commit reply double-held a seat](bugs/009-lost-commit-reply-double-held-a-seat.md): the undo step ran after MySQL had committed.
 - [010: Slow Kafka blocked new holds](bugs/010-slow-kafka-blocked-new-holds.md): gap locks plus a 2s wait per row in the outbox relay.
 - [011: Frozen Redis made buyers wait 60s](bugs/011-frozen-redis-made-buyers-wait-60s.md): no Redis timeout set; now 2s and a 503.
+- [012: Colon in a user ID shared an order number](bugs/012-colon-in-user-id-shared-order-ref.md): joined fields were ambiguous; length prefix added.
+- [013: Baseline 500 on long input](bugs/013-baseline-500-on-long-input.md): now 400, checked in the controller.
+- [014: IDs ignored upper and lower case](bugs/014-ids-ignored-upper-and-lower-case.md): MySQL's default comparison; now binary.
+- [015: Outbox backlog drained slowly](bugs/015-outbox-backlog-sent-100-per-second.md): one batch per second; now repeats while batches are full.
 
 ## Other
 - [learnings.md](learnings.md)

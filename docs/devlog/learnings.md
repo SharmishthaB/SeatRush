@@ -32,3 +32,6 @@
 - 2026-12-24: **Unknown outcome**: a database error after "commit" was sent doesn't tell you whether it was saved. Only undo work when you know it wasn't.
 - 2026-12-24: **Shared deadline**: a `.get(2s)` inside a loop can wait 2s per item. Compute one deadline before the loop and wait only for the time left.
 - 2026-12-24: **Slow is different from down**: test a dependency that never answers (`docker pause`), not only one that fails at once.
+- 2026-12-24: **Collation** (gotcha): MySQL's rule for comparing text. The default ignores case and accents; `utf8mb4_0900_bin` compares exactly.
+- 2026-12-24: **Self-invocation** (gotcha): calling an `@Transactional` method from the same class skips Spring's proxy, so no transaction starts. Use `TransactionTemplate` or a separate bean.
+- 2026-12-24: **Docker port binding**: `"6379:6379"` listens on every network address of the machine; `"127.0.0.1:6379:6379"` only on the machine itself.

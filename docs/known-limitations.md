@@ -15,4 +15,4 @@ Honest list of shortcuts, gaps, and what I would do next.
 - **Every hold request reads MySQL first** (idempotency lookup), so losers still use a pooled connection. It caused no 503s in the M3 runs; the limit was not measured.
 - **Outbox delivery is at-least-once and can reorder after a partial failure.** Consumers must deduplicate (M4). Sent rows are never deleted.
 - **Maximum throughput is not measured.** The load test averages about 2,500 req/s, and the service completed about 95-97% of it.
-- **Local Kafka and Redis have no encryption or login.** Development only.
+- **Local Kafka and Redis have no encryption or login.** Development only; Compose ports are bound to 127.0.0.1, so other machines can't reach them.

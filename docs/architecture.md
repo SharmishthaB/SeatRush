@@ -63,7 +63,7 @@ flowchart LR
 - **HoldService**: idempotency lookup → Redis claim → save. It frees the seat only if the save certainly didn't happen; otherwise the 5-minute TTL does (decisions 013, 018).
 - **RedisInventory**: runs `claim.lua` / `release.lua`. One script checks the seat, checks the 4-seat limit and sets the hold, so nothing can run in between.
 - **HoldStore**: writes the hold and its outbox row in one MySQL transaction.
-- **OutboxRelay**: sends unsent rows to Kafka, at-least-once (decision 015). Uses READ COMMITTED and one 2s deadline per batch, so a slow Kafka doesn't block new holds (bug 010).
+- **OutboxRelay**: sends unsent rows to Kafka, at-least-once (decision 015). Repeats while batches are full, and puts the event type in an `eventType` header (decision 019). Uses READ COMMITTED and one 2s deadline per batch, so a slow Kafka doesn't block new holds (bug 010).
 
 ### Data
 | Store | Key or table | Purpose |
