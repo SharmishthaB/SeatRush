@@ -17,6 +17,7 @@
 - [014: Spring Data Redis + Spring Kafka](decisions/014-spring-data-redis-and-spring-kafka.md): Boot starters over raw clients.
 - [015: @Scheduled polling outbox relay](decisions/015-scheduled-polling-outbox-relay.md): SKIP LOCKED poller, at-least-once; Debezium is the upgrade.
 - [016: Redis key per held seat](decisions/016-redis-key-per-seat-hold.md): native TTL per hold, per-user sorted set cleaned lazily.
+- [017: Two Kafka listeners](decisions/017-two-kafka-listeners.md): `localhost:9092` for the host, `kafka:19092` for containers.
 
 ## Bugs
 - [001: JAVA_HOME points to deleted JDK](bugs/001-java-home-points-to-deleted-jdk.md): Maven Wrapper couldn't find Java; fixed system variable.
@@ -26,6 +27,7 @@
 - [005: Load test passed when purchases broke](bugs/005-load-test-passed-when-purchases-broke.md): checks only guarded oversell; now require exactly 500 sold.
 - [006: Replay response differed by microseconds](bugs/006-replay-response-differed-by-microseconds.md): Instant had µs, TIMESTAMP(3) has ms; truncate before saving.
 - [007: Kafka ServiceConnection not found (Boot 4)](bugs/007-kafka-service-connection-not-found-boot4.md): bare spring-kafka lacks Boot 4's Kafka auto-config module; use the starter.
+- [008: MySQL healthcheck passed during init](bugs/008-mysql-healthcheck-passed-during-init.md): ping used the socket, services use TCP; check 127.0.0.1 instead.
 
 ## Other
 - [learnings.md](learnings.md)
