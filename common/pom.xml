@@ -12,12 +12,4 @@
 
     <!-- Plain Java library shared by all services: event types only, no Spring app. -->
     <artifactId>common</artifactId>
-
-    <dependencies>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-    </dependencies>
 </project>
