@@ -25,7 +25,8 @@ class HoldService {
 
     Hold hold(String eventId, String seatId, String userId, String idempotencyKey) {
         // Same user + key always gives the same orderRef, so a concurrent retry gets ALREADY_YOURS from Redis.
-        String orderRef = UUID.nameUUIDFromBytes((userId + ":" + idempotencyKey).getBytes(StandardCharsets.UTF_8)).toString();
+        // The length prefix keeps user "a" + key "b:c" different from user "a:b" + key "c" (bug 012).
+        String orderRef = UUID.nameUUIDFromBytes((userId.length() + ":" + userId + ":" + idempotencyKey).getBytes(StandardCharsets.UTF_8)).toString();
 
         var existing = holds.findByIdempotencyKey(idempotencyKey);
         if (existing.isPresent()) return replay(existing.get(), eventId, seatId, userId, idempotencyKey);

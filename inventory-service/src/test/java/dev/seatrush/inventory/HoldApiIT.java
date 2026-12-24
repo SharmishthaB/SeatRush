@@ -225,6 +225,17 @@ class HoldApiIT {
         assertThat(redis.countHolds(eventId)).isZero();
     }
 
+    /** Regression test for bug 012: user "a" + key "b:..." must not equal user "a:b" + key "...". */
+    @Test
+    void colonInUserIdNeverSharesOrderRef() {
+        List<String> seats = api.seed(eventId, 2);
+        var first = api.hold(eventId, seats.get(0), "a", "b:" + eventId);
+        var second = api.hold(eventId, seats.get(1), "a:b", eventId);
+
+        assertThat(second.statusCode()).as(second.body()).isEqualTo(200);
+        assertThat(api.body(second).get("orderRef")).isNotEqualTo(api.body(first).get("orderRef"));
+    }
+
     /** Regression test for bug 009: MySQL committed, but the reply got lost, so the save looks failed. */
     @Test
     void lostCommitReplyNeverDoubleHolds() {
