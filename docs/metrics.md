@@ -27,3 +27,39 @@ Run 1 (same script, ~1 min earlier, no p99 recorded): 82,269 requests (1,301 req
 - **The 5,000 req/s target was not reached.** With ~2s responses, 5,000 VUs can sustain only ~2,500 starts/s, so k6 dropped 64,842 iterations ("Insufficient VUs" warning). Achieved load is the 1,357 req/s above.
 - Load generator and service shared the same 4-CPU Docker VM.
 - **Suspected (not proven) bottleneck:** the 20-connection pool. Median latency sits right at the 2s `connection-timeout` and over half the responses are 503, which fits requests queueing for a connection and timing out. Not confirmed with pool/DB metrics.
+
+## M3: Redis claim (inventory-service) vs MySQL locks (baseline-service)
+
+- **Date:** 2026-12-24
+- **Command:** `docker run --rm --network seatrush_default -e SERVICE=<baseline|inventory> -v "<repo>/loadtest:/scripts" grafana/k6 run --quiet /scripts/flash-sale.js`
+- **Tool, machine, load:** k6 v2.4.0; same laptop, Docker version and VM size (4 CPUs) and same load as the M2 section above. The ramp offers about 150,000 requests in 60s.
+- **System under test:** branch `m3-inventory`, service code at commit `a9b81bb`. Both services use Hikari pool 20 / 2000 ms timeout and virtual threads. The whole Compose stack was up in every run (MySQL, Redis, Kafka, both services).
+- **Order:** baseline 1, inventory 1, inventory 2, baseline 2. Run 1 of each service was on a freshly started JVM.
+
+### Results
+| Metric | Baseline 1 | Baseline 2 | Inventory 1 | Inventory 2 |
+|---|---|---|---|---|
+| Correctness | sold 500, oversold 0 | sold 500, oversold 0 | held 500, doubleHeld 0 | held 500, doubleHeld 0 |
+| HTTP requests completed | 77,871 | 66,829 | 142,596 | 143,742 |
+| Average req/s | 1,219 | 1,048 | 2,322 | 2,378 |
+| 200 / 409 / 503 | 500 / 21,961 / 55,408 | 500 / 18,977 / 47,350 | 500 / 142,094 / 0 | 500 / 143,240 / 0 |
+| 503 rate | 71.2% | 70.9% | 0% | 0% |
+| Latency p50 | 2.15s | 2.19s | 5.88ms | 5.03ms |
+| Latency p95 | 3.13s | 4.04s | 226ms | 173ms |
+| Latency p99 | 3.79s | 4.45s | 477ms | 294ms |
+| Dropped iterations (never sent) | 72,107 | 83,084 | 7,332 | 4,769 |
+
+k6 exited 0 in all four runs. Outbox after the inventory runs: 500 rows per run, 0 unsent, longest created-to-sent delay 5.9s (run 1) and 1.7s (run 2). Kafka held 1,001 messages: 1,000 from these runs and 1 from a manual smoke test, so no duplicates.
+
+### Caveats
+- **A hold is not a sale.** The baseline completes a purchase; inventory only reserves a seat (payment is M4). This compares how each design handles seat contention, not full purchase throughput.
+- **Inventory's req/s is limited by the test, not shown to be its maximum.** The load averages only about 2,500 req/s, and inventory completed about 95-97% of it. Its maximum: not measured.
+- **Almost all inventory requests are losers** (409). They do one MySQL read and one Redis script; only 500 requests per run wrote to MySQL.
+- One laptop, two runs each, with k6 sharing the 4 CPUs. Kafka showed 69-82% of one CPU in three of the four mid-run snapshots, including both baseline runs, which don't use it. Cause not investigated.
+- Today's baseline was slower than M2's recorded run (1,357 req/s, 53.3% 503s). Suspected: the extra containers now running. Compare inventory with today's baseline.
+
+### Check after fixing bugs 009-011 (2026-12-24)
+One inventory run, same command, load and machine, on a freshly rebuilt service: held 500, holdRows 500, doubleHeld 0; 148,965 requests (2,457 req/s average); 500 / 148,463 / 0 for 200 / 409 / 503; p50 1.28ms, p95 28.7ms, p99 99.9ms; 986 dropped iterations; k6 exit 0. This shows the fixes didn't slow the service down. It is faster than the two runs above, but with one run we can't say the fixes are the reason. The table above stays the recorded comparison.
+
+### Check after audit fixes 5-11 (2026-12-24)
+One inventory run, same command, load and machine: held 500, holdRows 500, doubleHeld 0; 146,482 requests (2,424 req/s average); 500 / 145,980 / 0 for 200 / 409 / 503; p50 3.2ms, p95 179ms, p99 344ms; 3,417 dropped iterations; k6 exit 0. Latency is slower than the previous check (p99 99.9ms) but within the range of the two recorded M3 runs (294-477ms), so single runs vary a lot. Longest created-to-sent outbox delay: 1.1s (5.9s and 1.7s in the recorded runs).

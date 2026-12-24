@@ -1,0 +1,8 @@
+# 007: Kafka Testcontainer had no ConnectionDetails (Spring Boot 4 modules)
+- Date: 2026-12-07
+- Symptom: every integration test failed to start: `ConnectionDetailsNotFoundException: No ConnectionDetails found for source '@ServiceConnection source for Bean 'kafka' defined in class path resource [dev/seatrush/inventory/TestcontainersConfig.class]'. You may need to add a 'name' to your @ServiceConnection annotation`.
+- Root cause: Spring Boot 4 moved each technology's auto-configuration into its own module. The `inventory-service/pom.xml` had the plain `org.springframework.kafka:spring-kafka` library, which no longer pulls in Boot's Kafka auto-configuration, so nothing could turn the `KafkaContainer` into connection settings (and nothing would auto-configure `KafkaTemplate` either). The error's hint about `name` was misleading.
+- Fix: replaced the dependency with `org.springframework.boot:spring-boot-starter-kafka` (same spring-kafka library plus Boot's Kafka module).
+- How we found it: read the first `Caused by` in the failsafe log; the Redis and MySQL containers worked through their starters, Kafka was the only one added as a bare library.
+- Prevention: `OutboxRelayIT` needs auto-configured `KafkaTemplate` and `ConsumerFactory` beans, so a missing starter fails the build. Rule: in Boot 4, always add the `spring-boot-starter-*`, not the bare library.
+- Interview angle: "Boot 4 split auto-configuration into per-technology modules. I'd added the raw spring-kafka library, so Boot had no Kafka configuration to wire my test container into. Switching to the Boot starter fixed it."

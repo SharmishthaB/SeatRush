@@ -1,0 +1,11 @@
+# 014: Spring Data Redis (Lettuce) and Spring for Apache Kafka as clients
+- Date: 2026-12-07
+- Status: Accepted
+- Context: inventory-service needs to run a Lua script on Redis and publish to Kafka.
+- Options considered:
+  - Spring starters: `spring-boot-starter-data-redis` (Lettuce client, `RedisScript` for Lua) and `spring-kafka` (`KafkaTemplate`). Pro: versions managed by the Boot BOM, auto-configured from `spring.data.redis.*` / `spring.kafka.*`, the standard choice in Spring codebases. Con: an extra layer over the raw clients.
+  - Raw clients (Jedis or Lettuce, plus `kafka-clients`). Pro: fewer abstractions, closer to the wire. Con: hand-written connection, serializer and config wiring; more code to defend.
+- Decision: Spring starters.
+- Why (trade-offs): Consistent with the rest of the Spring Boot stack (decision 005), and the less code we write by hand, the less we have to explain and debug.
+- Consequences: Tests use Testcontainers for Redis and Kafka (decision 008). Kafka producer settings (acks, idempotence) are set in `application.yml`.
+- Interview angle: "I used the Spring Boot starters so connection pooling, serializers and config come from auto-configuration; the interesting logic lives in a Lua script and an outbox poller, not in client plumbing."

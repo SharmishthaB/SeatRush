@@ -1,0 +1,11 @@
+# 015: Outbox relay as a @Scheduled polling publisher
+- Date: 2026-12-07
+- Status: Accepted
+- Context: `SeatHeld` events are written to a MySQL `outbox` table in the same transaction as the hold (transactional outbox). Something must move those rows to Kafka.
+- Options considered:
+  - `@Scheduled` poller: every 1s, `SELECT ... WHERE sent_at IS NULL ... FOR UPDATE SKIP LOCKED`, send to Kafka, set `sent_at`. Pro: plain SQL and Java, easy to test and explain. Con: up to ~1s latency; extra polling queries; at-least-once (a crash after send but before marking re-sends).
+  - Debezium CDC (reads the MySQL binlog via Kafka Connect). Pro: low latency, no polling. Con: two more containers to run and defend; can stall silently if the connector fails.
+- Decision: `@Scheduled` poller (already the spec's choice; confirmed by the user).
+- Why (trade-offs): The saga is not latency-critical at the 1s scale, and the simple option is fully explainable. Debezium is the documented production upgrade.
+- Consequences: Consumers in M4 must be idempotent (dedupe on event id), because delivery is at-least-once. `SKIP LOCKED` lets several service instances poll without sending the same row twice at the same time.
+- Interview angle: "The outbox makes the DB write and the event one atomic commit; a poller relays rows to Kafka at-least-once, so downstream consumers deduplicate. CDC would cut latency, at the cost of more infrastructure."

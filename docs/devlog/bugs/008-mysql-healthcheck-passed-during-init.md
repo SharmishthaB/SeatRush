@@ -1,0 +1,8 @@
+# 008: MySQL reported healthy before it accepted network connections
+- Date: 2026-12-24
+- Symptom: on the first `docker compose up -d --build` with an empty MySQL volume, `baseline-service` exited with code 1: `Unable to obtain connection from database: Communications link failure` (thrown from `flywayInitializer`).
+- Root cause: on an empty volume the MySQL image first starts a temporary server to run init scripts. It listens only on the Unix socket (log: `port: 0`). Our healthcheck, `mysqladmin ping -h localhost`, uses that socket, so it passed at 16:31:30.876 UTC. The real server only listened on port 3306 at 16:31:35.809. `depends_on: service_healthy` let the baseline start in that gap. The new init script (`docker/mysql-init/01-inventory.sh`) adds time to the init phase; whether the crash could also happen without it was not tested.
+- Fix: `docker-compose.yml`, mysql healthcheck now pings `127.0.0.1`, which forces TCP. The temporary server doesn't answer TCP, so the check fails until the real server is up.
+- How we found it: `docker compose ps -a` showed the baseline as `Exited (1)`. We compared three timestamps: the health log (`docker inspect`), the container start time, and MySQL's two "ready for connections" lines.
+- Prevention: CI step "Smoke test the Compose stack" (`.github/workflows/ci.yml`) boots everything from an empty volume and calls both services. The same commands passed 3 of 3 clean boots locally; the CI step itself has not run yet (not pushed).
+- Interview angle: "My healthcheck asked the wrong question. 'localhost' meant the Unix socket, which MySQL opens during setup, but my services connect over TCP. A readiness check should use the same path as the real client."

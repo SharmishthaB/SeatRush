@@ -30,6 +30,11 @@ class PurchaseController {
                                                  @PathVariable String seatId,
                                                  @RequestHeader("X-User-Id") String userId,
                                                  @RequestHeader("Idempotency-Key") String idempotencyKey) {
+        // Limits match the column sizes in V1__init.sql.
+        requireLength("eventId", eventId, 36);
+        requireLength("seatId", seatId, 36);
+        requireLength("X-User-Id", userId, 64);
+        requireLength("Idempotency-Key", idempotencyKey, 64);
         return switch (purchaseService.purchase(eventId, seatId, userId, idempotencyKey)) {
             case PurchaseResult.Sold sold -> ResponseEntity.ok(Map.of("seatId", sold.seatId(), "status", "SOLD"));
             case PurchaseResult.Taken taken -> ResponseEntity.status(409).body(Map.of("error", "SEAT_TAKEN"));
@@ -43,5 +48,12 @@ class PurchaseController {
                 "sold", seats.countByEventIdAndStatus(eventId, Seat.Status.SOLD),
                 "available", seats.countByEventIdAndStatus(eventId, Seat.Status.AVAILABLE),
                 "oversold", purchases.countOversoldSeats(eventId));
+    }
+
+    /** IllegalArgumentException is mapped to 400 by ApiErrors. */
+    private static void requireLength(String name, String value, int max) {
+        if (value.isBlank() || value.length() > max) {
+            throw new IllegalArgumentException(name + " must be 1 to " + max + " characters");
+        }
     }
 }

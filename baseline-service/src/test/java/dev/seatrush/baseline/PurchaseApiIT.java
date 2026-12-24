@@ -88,4 +88,24 @@ class PurchaseApiIT {
         assertThat(api.purchase(eventId, seatId, "user-1", null).statusCode()).isEqualTo(400);
         assertThat(api.purchase(eventId, seatId, null, key("key-1")).statusCode()).isEqualTo(400);
     }
+
+    /** Regression test for bug 013. */
+    @Test
+    void tooLongHeadersReturn400() {
+        String seatId = api.seed(eventId, 1).getFirst();
+
+        assertThat(api.purchase(eventId, seatId, "user-1", "k".repeat(65)).statusCode()).isEqualTo(400);
+        assertThat(api.purchase(eventId, seatId, "u".repeat(65), key("key-1")).statusCode()).isEqualTo(400);
+    }
+
+    /** Regression test for bug 014: "Alice" and "alice" are two users, each with their own 4-seat limit. */
+    @Test
+    void userIdsDifferingOnlyInCaseHaveSeparateLimits() {
+        List<String> seatIds = api.seed(eventId, 5);
+        for (int i = 0; i < 4; i++) {
+            assertThat(api.purchase(eventId, seatIds.get(i), "Alice", key("key-" + i)).statusCode()).isEqualTo(200);
+        }
+
+        assertThat(api.purchase(eventId, seatIds.get(4), "alice", key("key-4")).statusCode()).isEqualTo(200);
+    }
 }

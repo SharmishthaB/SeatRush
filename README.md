@@ -2,12 +2,14 @@
 
 A flash-sale ticketing backend whose core promise is: **a seat is never sold twice**, even when thousands of buyers click at once.
 
-> Status: the baseline (Approach A, MySQL row locks) works and is tested for zero oversells. Load numbers: not measured yet. The Redis + Kafka design is not built yet.
+> Status: two designs work and are load-tested. The baseline sells seats with MySQL row locks. The inventory service holds seats with Redis and publishes events to Kafka. Payment and booking are not built yet, so a hold doesn't become a sale.
 
 ## Architecture
-Built now: `baseline-service`, one Spring Boot app that sells seats inside a MySQL transaction using `SELECT ... FOR UPDATE` row locks, with idempotency keys and a 4-seats-per-user limit. Details and diagram: `docs/architecture.md`.
+Built now (details and diagrams: `docs/architecture.md`):
+- `baseline-service` (port 8080): sells seats inside a MySQL transaction using `SELECT ... FOR UPDATE` row locks, with idempotency keys and a 4-seats-per-user limit.
+- `inventory-service` (port 8081): holds seats for 5 minutes with an atomic Redis Lua script, records each hold and its event in one MySQL transaction (transactional outbox), and relays the events to Kafka.
 
-Planned: waiting room → Redis atomic seat claim → Kafka-driven booking/payment pipeline → MySQL as the final guard. A simpler MySQL-row-lock version is built first as a measured baseline. Full design: `docs/superpowers/specs/2026-11-24-seatrush-design.md`.
+Planned: a waiting room in front, a Kafka-driven booking/payment pipeline behind, and MySQL as the final guard. Full design: `docs/superpowers/specs/2026-11-24-seatrush-design.md`.
 
 ## Tech stack (and why)
 - **Java 25 (LTS) + Spring Boot 4.2.0**: current long-term-support Java with records, sealed types and virtual threads; Spring Boot is the industry-standard Java backend framework.
@@ -22,7 +24,7 @@ Prerequisites: JDK 25 (with `JAVA_HOME` pointing to it) and Docker Desktop.
 1. Check Java: `.\mvnw.cmd -v` (Windows) or `./mvnw -v` should show Java 25. If it complains about `JAVA_HOME`, see `docs/devlog/bugs/001-java-home-points-to-deleted-jdk.md`.
 2. Create your secrets file: copy `.env.example` to `.env` and choose passwords.
 3. Build the jar: `.\mvnw.cmd package -DskipTests` (Windows) or `./mvnw package -DskipTests`.
-4. Start everything: `docker compose up -d --build`, then `docker compose ps` should show mysql, redis and kafka as `healthy` and baseline-service `Up`.
+4. Start everything: `docker compose up -d --build`, then `docker compose ps` should show mysql, redis and kafka as `healthy` and both services `Up`. If you have a MySQL volume from before `inventory-service` existed, run `docker compose down -v` first: its database is only created on an empty volume. **This deletes local data.**
 5. Try it:
    ```
    curl -X POST "localhost:8080/api/baseline/events/e1/seed?seats=10"          # returns seat ids
@@ -37,13 +39,28 @@ Prerequisites: JDK 25 (with `JAVA_HOME` pointing to it) and Docker Desktop.
 | `POST /api/baseline/events/{eventId}/seed?seats=N` | creates N seats (not available in the `prod` profile) |
 | `GET /api/baseline/events/{eventId}/stats` | `sold`, `available`, `oversold` (must be 0) |
 
-## Run tests
-`.\mvnw.cmd verify` (Windows) or `./mvnw verify`. Runs unit tests and the `*IT` integration tests; Docker must be running (Testcontainers starts MySQL).
+## API (inventory)
+| Request | Result |
+|---|---|
+| `POST /api/inventory/events/{eventId}/seats/{seatId}/hold` with headers `X-User-Id`, `Idempotency-Key` | 200 held, 409 `TAKEN` / `LIMIT_EXCEEDED` / `IN_PROGRESS`, 404 unknown seat, 400 missing or invalid input, 422 key reused for a different request, 503 database busy |
+| `POST /api/inventory/events/{eventId}/seed?seats=N` | creates N seats (not available in the `prod` profile) |
+| `GET /api/inventory/events/{eventId}/stats` | `held` (Redis), `holdRows` (MySQL), `doubleHeld` (must be 0); not available in the `prod` profile |
 
-CI: GitHub Actions (`.github/workflows/ci.yml`) runs `./mvnw -B verify` and builds the Docker image on every push and pull request.
+## Run tests
+`.\mvnw.cmd verify` (Windows) or `./mvnw verify`. Runs unit tests and the `*IT` integration tests; Docker must be running (Testcontainers starts MySQL, Redis and Kafka).
+
+CI: GitHub Actions (`.github/workflows/ci.yml`) runs `./mvnw -B verify` builds both Docker images, then boots the whole Compose stack from scratch, on every push and pull request.
 
 ## Load test
-k6 (Docker) flash-sale script: see `loadtest/README.md`. Measured results: `docs/metrics.md`.
+k6 (Docker) flash-sale script: see `loadtest/README.md`. Same load on both services, one laptop, 2026-12-24, two runs each:
+
+| | MySQL locks (purchase) | Redis claim (hold) |
+|---|---|---|
+| Seats sold or held twice | 0 | 0 |
+| 503 responses | 71% | 0% |
+| p99 latency | 3.79s / 4.45s | 477ms / 294ms |
+
+A hold does less work than a purchase, so read this as "how each design handles the rush for seats". Full numbers and caveats: `docs/metrics.md`.
 
 ## Project log
 Decisions, bugs and learnings are recorded in `docs/devlog/` (index: `docs/devlog/README.md`).
