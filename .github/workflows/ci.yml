@@ -27,4 +27,14 @@ jobs:
 
       # Proves each service's Dockerfile still builds (uses the jar from the step above).
       - name: Build Docker images
-        run: docker build -t seatrush/baseline-service ./baseline-service
+        run: |
+          docker build -t seatrush/baseline-service ./baseline-service
+          docker build -t seatrush/inventory-service ./inventory-service
+
+      # Boots everything from an empty MySQL volume, as a new clone would (regression check for bug 008).
+      - name: Smoke test the Compose stack
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait
+          curl -sSf --retry 20 --retry-delay 3 --retry-all-errors localhost:8080/api/baseline/events/ci/stats
+          curl -sSf --retry 20 --retry-delay 3 --retry-all-errors localhost:8081/api/inventory/events/ci/stats

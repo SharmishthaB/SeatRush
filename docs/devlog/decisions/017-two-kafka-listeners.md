@@ -1,0 +1,12 @@
+# 017: Two Kafka listeners, one for the host and one for containers
+- Date: 2026-12-24
+- Status: Accepted
+- Context: a Kafka client connects to a bootstrap address, then the broker replies with its advertised listener, the address to use from then on. Ours was `localhost:9092`. Inside the `inventory-service` container that means the container itself, so the relay could never reach Kafka.
+- Options considered:
+  - Advertise `kafka:9092` only: one listener, simplest; con: programs on the laptop can't resolve `kafka`, so running a service from the IDE breaks.
+  - Two listeners (`localhost:9092` and `kafka:19092`): both work; con: a few more config lines and two addresses to remember.
+  - Host networking for containers: no address translation; con: behaves differently on Docker Desktop and Linux, and loses network isolation.
+- Decision: two listeners. Containers use `kafka:19092`; host tools keep `localhost:9092`.
+- Why (trade-offs): the small extra config keeps both ways of running the services working.
+- Consequences: every service added to Compose must use `kafka:19092`. Both listeners are PLAINTEXT (no encryption or login), which is only acceptable for local development.
+- Interview angle: "With Kafka, the address you connect to isn't the address you keep using. The broker advertises one, and it must be reachable from where the client runs, so I advertise one per network."
