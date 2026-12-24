@@ -88,4 +88,13 @@ class PurchaseApiIT {
         assertThat(api.purchase(eventId, seatId, "user-1", null).statusCode()).isEqualTo(400);
         assertThat(api.purchase(eventId, seatId, null, key("key-1")).statusCode()).isEqualTo(400);
     }
+
+    /** Regression test for bug 013. */
+    @Test
+    void tooLongHeadersReturn400() {
+        String seatId = api.seed(eventId, 1).getFirst();
+
+        assertThat(api.purchase(eventId, seatId, "user-1", "k".repeat(65)).statusCode()).isEqualTo(400);
+        assertThat(api.purchase(eventId, seatId, "u".repeat(65), key("key-1")).statusCode()).isEqualTo(400);
+    }
 }
