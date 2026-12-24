@@ -3,6 +3,7 @@ package dev.seatrush.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockingDetails;
@@ -21,8 +22,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -209,10 +214,32 @@ class HoldApiIT {
     @Test
     void mysqlFailureReleasesRedisHold() {
         String seatId = api.seed(eventId, 1).getFirst();
-        doThrow(new IllegalStateException("simulated MySQL failure")).when(store).save(any());
+        doThrow(new CannotCreateTransactionException("simulated: no DB connection")).when(store).save(any());
 
         var failed = api.hold(eventId, seatId, "user-1", key("k1"));
-        assertThat(failed.statusCode()).isGreaterThanOrEqualTo(500);
+        assertThat(failed.statusCode()).isEqualTo(503);
         assertThat(redis.countHolds(eventId)).isZero();
+    }
+
+    /** Regression test for bug 009: MySQL committed, but the reply got lost, so the save looks failed. */
+    @Test
+    void lostCommitReplyNeverDoubleHolds() {
+        String seatId = api.seed(eventId, 1).getFirst();
+        doAnswer(call -> {
+            call.callRealMethod();
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    throw new DataAccessResourceFailureException("simulated: connection lost after commit");
+                }
+            });
+            return null;
+        }).doCallRealMethod().when(store).save(any());
+
+        assertThat(api.hold(eventId, seatId, "user-1", key("k1")).statusCode()).isEqualTo(503);
+
+        assertThat(api.hold(eventId, seatId, "user-2", key("k2")).statusCode()).isEqualTo(409);
+        assertThat(api.hold(eventId, seatId, "user-1", key("k1")).statusCode()).isEqualTo(200); // the retry finds the saved hold
+        assertThat(api.stats(eventId).get("holdRows").asInt()).isEqualTo(1);
     }
 }

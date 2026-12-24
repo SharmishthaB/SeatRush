@@ -1,0 +1,11 @@
+# 018: Free a Redis hold only when the MySQL save never started
+- Date: 2026-12-24
+- Status: Accepted (replaces the "compensate on MySQL failure" rule in 013; Redis-first order and the TTL stay)
+- Context: 013 freed the Redis hold on any MySQL error. But an error can arrive after MySQL has committed (the reply is lost). Freeing the seat then lets a second buyer hold it (bug 009).
+- Options considered:
+  - A. Free the seat only when the transaction never started (`CannotCreateTransactionException`), or when MySQL rejected a duplicate key. For anything else, let the 5-minute TTL free it. Pro: least code, can't cause a double hold. Con: a seat may stay blocked for up to 5 minutes after a rare error.
+  - B. On error, look the hold up in MySQL and free the seat if it isn't there. Pro: seats usually return sooner. Con: a commit that lands just after the lookup still double-holds, and the lookup can fail too.
+- Decision: A (chosen by the user).
+- Why (trade-offs): a seat blocked for a few minutes is a small loss; a double hold breaks the project's core promise.
+- Consequences: after an unclear error the buyer gets 503. A retry with the same key returns the saved hold, or 409 IN_PROGRESS until the TTL if nothing was saved.
+- Interview angle: "A failed database call has three outcomes: it worked, it didn't, or you don't know. I only undo the Redis claim when I know it didn't. When I don't know, I pick the safe side and let the TTL clean up."

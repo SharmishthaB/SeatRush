@@ -1,6 +1,6 @@
 # 013: Compensate the Redis hold when the MySQL write fails (TTL as the backstop)
 - Date: 2026-12-07
-- Status: Accepted
+- Status: Accepted; the "release on any MySQL failure" part is Superseded by 018
 - Context: In M3 a hold is written to two stores: Redis (the atomic claim) and MySQL (hold row + outbox row). They cannot share one transaction, so a failure between the two steps can leave a seat claimed in Redis with no MySQL record and no `SeatHeld` event.
 - Options considered:
   - Redis first, then MySQL; on MySQL failure run a release Lua script (compensation). If the process crashes before compensating, the hold's 5-minute TTL frees the seat. Pro: Redis absorbs the contention; MySQL only takes writes (and locks) from winners. Con: a short window where Redis and MySQL disagree.

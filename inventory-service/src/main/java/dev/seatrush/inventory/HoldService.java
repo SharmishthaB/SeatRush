@@ -7,8 +7,9 @@ import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.CannotCreateTransactionException;
 
-/** Hold flow: idempotency lookup → Redis claim → MySQL hold + outbox → release on failure (decision 013). */
+/** Hold flow: idempotency lookup → Redis claim → MySQL hold + outbox → release if the save never happened (decisions 013, 018). */
 @Service
 class HoldService {
 
@@ -57,10 +58,12 @@ class HoldService {
             redis.release(eventId, seatId, userId, orderRef);
             if (winner == null) throw e;
             throw new IdempotencyKeyReusedException(idempotencyKey);
-        } catch (RuntimeException e) {
-            redis.release(eventId, seatId, userId, orderRef); // compensation: don't leave the seat stuck
+        } catch (CannotCreateTransactionException e) {
+            redis.release(eventId, seatId, userId, orderRef); // compensation: nothing was written, so freeing is safe
             throw e;
         }
+        // Any other error may come after MySQL committed. Freeing the seat then could double-hold it,
+        // so we don't catch it: the hold's TTL frees the seat instead (decision 018).
     }
 
     private Hold replay(Hold stored, String eventId, String seatId, String userId, String idempotencyKey) {
