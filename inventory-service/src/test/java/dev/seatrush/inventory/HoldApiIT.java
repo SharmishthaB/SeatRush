@@ -236,6 +236,14 @@ class HoldApiIT {
         assertThat(api.body(second).get("orderRef")).isNotEqualTo(api.body(first).get("orderRef"));
     }
 
+    /** Regression test for bug 014. */
+    @Test
+    void keysDifferingOnlyInCaseAreDifferentKeys() {
+        List<String> seats = api.seed(eventId, 2);
+        assertThat(api.hold(eventId, seats.get(0), "user-1", key("KEY")).statusCode()).isEqualTo(200);
+        assertThat(api.hold(eventId, seats.get(1), "user-2", key("key")).statusCode()).isEqualTo(200);
+    }
+
     /** Regression test for bug 009: MySQL committed, but the reply got lost, so the save looks failed. */
     @Test
     void lostCommitReplyNeverDoubleHolds() {
