@@ -5,6 +5,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MissingRequestHeaderException;
@@ -37,10 +38,10 @@ class ApiErrors {
         return ResponseEntity.badRequest().body(Map.of("error", "BAD_REQUEST", "message", e.getMessage()));
     }
 
-    /** No DB connection free within Hikari's connection-timeout: tell the client to back off instead of hanging. */
-    @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class})
+    /** No DB connection free within Hikari's connection-timeout, or Redis down or too slow: tell the client to back off instead of hanging. */
+    @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class, QueryTimeoutException.class})
     ResponseEntity<Map<String, String>> unavailable(Exception e) {
-        log.warn("Database unavailable: {}", e.getMessage());
+        log.warn("MySQL or Redis unavailable: {}", e.getMessage());
         return ResponseEntity.status(503).body(Map.of("error", "UNAVAILABLE"));
     }
 }

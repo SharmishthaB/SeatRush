@@ -13,6 +13,9 @@ spring:
       # Same pool settings as the baseline, so the M2 vs M3 comparison is fair.
       maximum-pool-size: 20
       connection-timeout: 2000
+  data:
+    redis:
+      timeout: 2s # the client's default is 60s; fail fast like the MySQL pool above
   kafka:
     producer:
       # Kafka 3+ clients already default to acks=all and idempotence=true; only cap how long

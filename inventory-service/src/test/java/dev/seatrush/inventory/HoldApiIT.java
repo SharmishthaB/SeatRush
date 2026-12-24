@@ -9,6 +9,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockingDetails;
 
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,7 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
@@ -28,6 +30,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.testcontainers.containers.GenericContainer;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -39,6 +42,7 @@ class HoldApiIT {
     @Autowired JsonMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired RedisInventory redis;
+    @Autowired @Qualifier("redis") GenericContainer<?> redisContainer;
     @MockitoSpyBean HoldStore store; // real by default; one test makes it fail
     @MockitoSpyBean HoldRepository holds; // real by default; one test hides a saved row
     InventoryApi api;
@@ -241,5 +245,21 @@ class HoldApiIT {
         assertThat(api.hold(eventId, seatId, "user-2", key("k2")).statusCode()).isEqualTo(409);
         assertThat(api.hold(eventId, seatId, "user-1", key("k1")).statusCode()).isEqualTo(200); // the retry finds the saved hold
         assertThat(api.stats(eventId).get("holdRows").asInt()).isEqualTo(1);
+    }
+
+    /** Regression test for bug 011: a Redis that accepts connections but never answers. */
+    @Test
+    void frozenRedisReturns503Quickly() {
+        String seatId = api.seed(eventId, 1).getFirst();
+        var docker = redisContainer.getDockerClient();
+        docker.pauseContainerCmd(redisContainer.getContainerId()).exec();
+        try {
+            long start = System.nanoTime();
+            var res = api.hold(eventId, seatId, "user-1", key("k1"));
+            assertThat(res.statusCode()).as(res.body()).isEqualTo(503);
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(10));
+        } finally {
+            docker.unpauseContainerCmd(redisContainer.getContainerId()).exec();
+        }
     }
 }
