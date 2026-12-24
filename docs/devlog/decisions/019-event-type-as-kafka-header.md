@@ -1,0 +1,12 @@
+# 019: Send the event type as a Kafka header
+- Date: 2026-12-24
+- Status: Accepted
+- Context: `SeatHeld` and `SeatReleased` have the same JSON fields. Once M4 sends both to `seat-events`, a consumer couldn't tell them apart. The outbox stored the type but nothing sent it.
+- Options considered:
+  - Kafka header `eventType`. Pro: the JSON doesn't change, and consumers can skip a message without parsing it. Con: a consumer must know to read headers.
+  - A `type` field inside the JSON. Pro: visible in the message itself. Con: needs Jackson type annotations or a wrapper around every event.
+  - One topic per event type. Pro: no type needed. Con: loses the order of events for one concert, because Kafka only orders within a partition.
+- Decision: header.
+- Why (trade-offs): smallest change, because the value was already in `outbox.event_type`.
+- Consequences: M4 consumers must read the `eventType` header. Messages sent before this change don't have it; they exist only in local test data.
+- Interview angle: "The type is metadata, so it goes in a header, like Content-Type in HTTP. Keeping one topic keeps the events of one concert in order."

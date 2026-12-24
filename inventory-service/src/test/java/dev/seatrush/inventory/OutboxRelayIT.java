@@ -2,7 +2,6 @@ package dev.seatrush.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doThrow;
@@ -11,6 +10,7 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -18,6 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +37,7 @@ import tools.jackson.databind.json.JsonMapper;
 // Poll interval of 1h: only the first run at startup is automatic; tests call relayBatch() themselves.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "seatrush.outbox.poll-ms=3600000",
+        "seatrush.outbox.batch-size=5",
         "spring.kafka.consumer.auto-offset-reset=earliest"})
 @Import(TestcontainersConfig.class)
 class OutboxRelayIT {
@@ -71,7 +73,7 @@ class OutboxRelayIT {
     void heldSeatEventReachesKafka() {
         String orderRef = holdOneSeat();
 
-        assertThat(relay.relayBatch()).isGreaterThanOrEqualTo(1);
+        relay.relayAll();
         assertThat(sentAt()).isNotNull();
 
         try (var consumer = consumers.createConsumer("test-" + UUID.randomUUID(), null)) {
@@ -85,6 +87,8 @@ class OutboxRelayIT {
             }
             assertThat(found).as("SeatHeld for %s on %s", orderRef, OutboxRelay.TOPIC).isNotNull();
             assertThat(found.key()).isEqualTo(eventId);
+            assertThat(found.headers().lastHeader("eventType")).as("eventType header").isNotNull();
+            assertThat(new String(found.headers().lastHeader("eventType").value(), StandardCharsets.UTF_8)).isEqualTo("SeatHeld");
             SeatHeld event = json.readValue(found.value(), SeatHeld.class);
             assertThat(event.orderRef()).isEqualTo(orderRef);
             assertThat(event.eventId()).isEqualTo(eventId);
@@ -94,11 +98,11 @@ class OutboxRelayIT {
     @Test
     void kafkaFailureLeavesRowUnsent() {
         holdOneSeat();
-        relay.relayBatch(); // flush rows other tests may have left, so the counts below are only ours
+        relay.relayAll(); // flush rows other tests may have left, so the counts below are only ours
         jdbc.update("UPDATE outbox SET sent_at = NULL WHERE aggregate_id = ?", eventId);
 
         doReturn(CompletableFuture.failedFuture(new KafkaException("broker down")))
-                .when(kafka).send(anyString(), any(), any());
+                .when(kafka).send(any(ProducerRecord.class));
         assertThat(relay.relayBatch()).isZero();
         assertThat(sentAt()).isNull();
 
@@ -112,18 +116,31 @@ class OutboxRelayIT {
         List<String> seats = api.seed(eventId, 2);
         api.hold(eventId, seats.get(0), "user-1", eventId + "-k1");
         api.hold(eventId, seats.get(1), "user-1", eventId + "-k2");
-        relay.relayBatch(); // flush leftovers from other tests
+        relay.relayAll(); // flush leftovers from other tests
         jdbc.update("UPDATE outbox SET sent_at = NULL WHERE aggregate_id = ?", eventId);
 
         // A missing broker makes send() itself throw after max.block.ms; each extra call would block again.
-        doThrow(new KafkaException("no broker")).when(kafka).send(anyString(), any(), any());
+        doThrow(new KafkaException("no broker")).when(kafka).send(any(ProducerRecord.class));
         clearInvocations(kafka);
         assertThat(relay.relayBatch()).isZero();
 
-        verify(kafka, times(1)).send(anyString(), any(), any());
+        verify(kafka, times(1)).send(any(ProducerRecord.class));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM outbox WHERE aggregate_id = ? AND sent_at IS NULL",
                 Integer.class, eventId)).isEqualTo(2);
         reset(kafka);
+    }
+
+    /** Regression test for bug 015: a backlog bigger than one batch goes out in one run, without waiting for the next poll. */
+    @Test
+    void relayAllSendsEveryFullBatch() {
+        for (int i = 0; i < 12; i++) { // batch size is 5 in this test
+            jdbc.update("INSERT INTO outbox (aggregate_id, event_type, payload, created_at) VALUES (?, 'SeatHeld', '{}', NOW(3))", eventId);
+        }
+
+        relay.relayAll();
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM outbox WHERE aggregate_id = ? AND sent_at IS NULL",
+                Integer.class, eventId)).isZero();
     }
 
     /** Regression test for bug 010: the relay's read must not lock the gap where new outbox rows go. */
@@ -131,11 +148,11 @@ class OutboxRelayIT {
     void slowKafkaDoesNotBlockNewHolds() throws Exception {
         List<String> seats = api.seed(eventId, 2);
         api.hold(eventId, seats.get(0), "user-1", eventId + "-k1");
-        doReturn(new CompletableFuture<>()).when(kafka).send(anyString(), any(), any()); // never confirmed
+        doReturn(new CompletableFuture<>()).when(kafka).send(any(ProducerRecord.class)); // never confirmed
         clearInvocations(kafka);
 
         var relaying = CompletableFuture.supplyAsync(relay::relayBatch);
-        verify(kafka, timeout(5000).atLeastOnce()).send(anyString(), any(), any()); // rows are locked now
+        verify(kafka, timeout(5000).atLeastOnce()).send(any(ProducerRecord.class)); // rows are locked now
         var hold = api.hold(eventId, seats.get(1), "user-2", eventId + "-k2");
 
         assertThat(hold.statusCode()).as(hold.body()).isEqualTo(200);
@@ -149,7 +166,7 @@ class OutboxRelayIT {
     void unconfirmedBatchWaitsOnce() {
         List<String> seats = api.seed(eventId, 4);
         for (int i = 0; i < 4; i++) api.hold(eventId, seats.get(i), "user-1", eventId + "-k" + i);
-        doReturn(new CompletableFuture<>()).when(kafka).send(anyString(), any(), any());
+        doReturn(new CompletableFuture<>()).when(kafka).send(any(ProducerRecord.class));
 
         long start = System.nanoTime();
         assertThat(relay.relayBatch()).isZero();

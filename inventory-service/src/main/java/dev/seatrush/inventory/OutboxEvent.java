@@ -43,6 +43,7 @@ public class OutboxEvent {
 
     Long getId() { return id; }
     String getAggregateId() { return aggregateId; }
+    String getEventType() { return eventType; }
     String getPayload() { return payload; }
     Instant getSentAt() { return sentAt; }
 }
