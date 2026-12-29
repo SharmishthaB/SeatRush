@@ -99,7 +99,7 @@ flowchart LR
 - **HoldService**: idempotency lookup → Redis claim → save. It frees the seat only if the save certainly didn't happen; otherwise the 5-minute TTL does (decisions 013, 018).
 - **RedisInventory**: runs `claim.lua` / `release.lua`. One script checks the seat, checks the 4-seat limit and sets the hold, so nothing can run in between.
 - **HoldStore**: writes the hold and its outbox row in one MySQL transaction.
-- **SeatCommandListener / SeatSaleService**: on `ConfirmSeat`, checks for a repeat in MySQL, runs `confirm.lua` (removes the hold's expiry), then sells the seat with a conditional update. That update is the final guard: it works only if nobody has bought the seat. On `ReleaseSeat`, frees the hold.
+- **SeatCommandListener / SeatSaleService**: on `ConfirmSeat`, checks for a repeat in MySQL, runs `confirm.lua` (removes the hold's expiry), then sells the seat with a conditional update. That update is the final guard: it works only if nobody has bought the seat. On `ReleaseSeat`, ends the hold in MySQL, then frees it in Redis (bug 016).
 - **OutboxRelay** (in `common`, shared with booking-service, decision 022): sends unsent rows to Kafka, at-least-once (decision 015). Repeats while batches are full, and puts the event type in an `eventType` header (decision 019). Uses READ COMMITTED and one 2s deadline per batch, so a slow Kafka doesn't block new holds (bug 010).
 
 ### Data
@@ -116,7 +116,7 @@ Port 8082, database `seatrush_booking`.
 
 - **SeatEventListener**: creates orders and applies replies. It makes no HTTP calls, because one slow call would hold up the whole concert's messages (decision 021).
 - **OrderStore**: every status change is `UPDATE ... WHERE status = <expected>`, so repeated and late messages do nothing (decision 024). A change and its command are saved in one transaction.
-- **PaymentWorker**: takes due orders with a 10s lease, commits, then calls payment-service in parallel. Failed calls are retried after 1s, doubling up to 30s.
+- **PaymentWorker**: takes up to 50 due orders with a 10s lease, commits, then calls payment-service in parallel. Repeats while batches are full (bug 019), on its own scheduler thread so it can't delay the outbox relay (bug 018). Failed calls are retried after 1s, doubling up to 30s.
 - **BookingController**: `GET /api/bookings/{orderRef}` for the buyer.
 
 | Table | Purpose |

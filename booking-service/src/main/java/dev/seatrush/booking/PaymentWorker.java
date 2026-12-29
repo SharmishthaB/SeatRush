@@ -36,13 +36,20 @@ class PaymentWorker {
         this.batchSize = batchSize;
     }
 
-    /** Claims a batch in a short transaction, then calls payment-service in parallel with no transaction open. */
     @Scheduled(fixedDelayString = "${seatrush.worker.poll-ms}")
-    void runOnce() {
+    void runAll() {
+        while (runOnce() == batchSize) {
+            // A full batch means more orders may be waiting (bug 019).
+        }
+    }
+
+    /** Claims a batch in a short transaction, then calls payment-service in parallel with no transaction open. Returns its size. */
+    int runOnce() {
         List<BookingOrder> due = orders.claimDue(batchSize);
         try (var threads = Executors.newVirtualThreadPerTaskExecutor()) {
             for (BookingOrder order : due) threads.submit(() -> handle(order));
         } // close() waits until every call has finished
+        return due.size();
     }
 
     private void handle(BookingOrder order) {

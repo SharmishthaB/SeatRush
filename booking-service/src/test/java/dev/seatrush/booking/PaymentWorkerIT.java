@@ -331,4 +331,14 @@ class PaymentWorkerIT {
             other.cancel(true);
         }
     }
+
+    /** 60 orders, batch size 50: the rest must not wait for the next poll (bug 019). */
+    @Test
+    void runAllRepeatsWhileBatchesAreFull() {
+        for (int i = 0; i < 60; i++) createOrder(UUID.randomUUID().toString(), Duration.ofMinutes(5));
+        makeDue();
+        when(payments.authorize(anyString())).thenReturn(PaymentStatus.AUTHORIZED);
+        worker.runAll();
+        assertThat(commands()).hasSize(60);
+    }
 }

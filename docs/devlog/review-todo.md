@@ -42,3 +42,10 @@ Code I still need to read and be able to explain. Claude adds items after each t
 - [ ] `docker-compose.yml`: why booking-service doesn't wait for payment-service.
 - [ ] `docs/architecture.md`: draw the saga diagram from memory.
 - [ ] `docs/known-limitations.md`, section "Booking saga (M4)": be ready to explain each gap before an interviewer finds it.
+
+## M4 audit fixes
+- [ ] `OrderRepository.findDue` and `OrderStore.claimDue`: why one status per query, and what `FORCE INDEX` protects.
+- [ ] `BookingApplication.taskScheduler`: what goes wrong with one thread.
+- [ ] `PaymentWorker.runAll`: why the loop stops, even when payment-service is down.
+- [ ] `SeatCommandListener`, `ReleaseSeat` case: why MySQL comes before Redis here.
+- [ ] `PaymentWorkerIT.secondWorkerTakesTheRemainingOrders`: how it makes two claims overlap.

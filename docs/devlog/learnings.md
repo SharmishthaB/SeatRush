@@ -57,3 +57,6 @@
 - 2026-12-30: **Transactions belong to a thread** (gotcha): Spring ties a transaction to the current thread, so asking "is a transaction active?" inside a worker thread always says no. The test counts database connections in use instead.
 - 2026-12-30: **End-to-end test**: runs the real services together. It checks what tests of single services can't: addresses, topic names, start order and message formats.
 - 2026-12-30: **Git Bash changes paths** (gotcha): on Windows it rewrites arguments like `/opt/kafka/...` into Windows paths, which breaks `docker compose exec`. Put `MSYS_NO_PATHCONV=1` before the command.
+- 2026-12-30: **SKIP LOCKED and sorting** (gotcha): InnoDB locks the rows it reads, not the rows it returns. If MySQL has to sort before `LIMIT` ("Using filesort" in `EXPLAIN`), one worker locks every matching row and the others get nothing.
+- 2026-12-30: **FORCE INDEX**: tells MySQL to use the named index instead of choosing by estimated cost. Useful when correctness or locking depends on the index, not only speed.
+- 2026-12-30: **Scheduled jobs share a thread** (gotcha): with virtual threads on, Spring runs all `fixedDelay` jobs on one thread, so a slow job delays the others.

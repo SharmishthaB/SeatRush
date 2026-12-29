@@ -97,3 +97,8 @@
 - **Q: You kill booking-service in the middle of an order. What is lost?** A: Nothing. The order's state is in MySQL and unread messages wait in Kafka. I tested two moments: before the order was saved, and while it waited for inventory. Both orders finished after a restart. I tested each once by hand; automated chaos tests are planned for M6.
 - **Q: How do you know money and seats agree?** A: I ran 100 orders with about 30% declines, then compared the two databases: 71 confirmed orders, 71 sold seats, and no order whose status disagreed with the seat's owner.
 - **Q: How would you scale the saga?** A: Orders are claimed with SKIP LOCKED, so I can add booking-service instances. The limit is one partition per concert, so one very large sale is handled by one consumer. That consumer only does short database writes. I haven't measured its maximum.
+
+## M4 audit fixes
+- **Q: payment-service is down and every batch is full. Does `runAll` loop forever?** A: No. A failed order gets a later retry time, so it isn't due again at once. The loop ends when fewer than 50 orders are due, and the failed ones come back after their wait.
+- **Q: You always take CAPTURING orders first. Can the others starve?** A: Not for long. An order only reaches CAPTURING after being authorized, so captures can't keep growing without authorizations. Failed captures wait longer each time and stop after 10 tries.
+- **Q: What does FORCE INDEX cost you?** A: The query is tied to the index name, so dropping or renaming that index breaks it. I accept that because the locking depends on the index, and a test covers it.

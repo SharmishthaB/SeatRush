@@ -238,10 +238,10 @@ return 1
 - [x] **Step 6:** Mixed check: `PAYMENT_DECLINE_RATE=0.3`, hold 100 seats for 100 users, wait until no order is in progress → the number of CONFIRMED orders equals the `sold` count, and there are 0 CAPTURE_FAILED. Record the result, with machine details, in `docs/metrics.md`. This is a correctness check, not a speed test.
 - [x] **Step 7:** CI: build both new images, and run `scripts/saga-smoke.sh` after the current smoke test.
 - [x] **Step 8:** Update the docs listed above. Known limitations: in-memory payments, CONFIRMING has no timeout, nobody is alerted about DLT messages or CAPTURE_FAILED, a losing order can use up a user's limit after Redis data loss, and repeating a hold request shows EXPIRED after a sale. Mark decisions 020-024 as built.
-- [ ] **Step 9:** Ask to commit: `ci: run the booking saga end to end`. Pushing is a separate question.
+- [x] **Step 9:** Ask to commit: `ci: run the booking saga end to end`. Pushing is a separate question.
 
 ### Final review
 
-- [ ] **Step 1:** Run the `/ponytail-audit` skill (`ponytail:ponytail-audit`). It reports only and changes nothing.
-- [ ] **Step 2:** Share the findings, and agree with the user which to fix. Each bug fixed gets a regression test and a `docs/devlog/bugs/` entry.
-- [ ] **Step 3:** `.\mvnw.cmd verify` and `bash scripts/saga-smoke.sh` pass again after the fixes.
+- [x] **Step 1:** Run the `/ponytail-audit` skill (`ponytail:ponytail-audit`). It reports only and changes nothing.
+- [x] **Step 2:** Share the findings, and agree with the user which to fix. Each bug fixed gets a regression test and a `docs/devlog/bugs/` entry.
+- [x] **Step 3:** `.\mvnw.cmd verify` and `bash scripts/saga-smoke.sh` pass again after the fixes.
