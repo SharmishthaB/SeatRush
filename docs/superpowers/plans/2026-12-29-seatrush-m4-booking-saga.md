@@ -96,7 +96,7 @@ Each service's application class uses `scanBasePackages`, `@EntityScan` and `@En
 - [x] **Step 3:** `.\mvnw.cmd -B -pl inventory-service -am verify` → fails to compile.
 - [x] **Step 4:** Implement and move. Keep the comments for bugs 010 and 015. `HoldStore` calls `Outbox.add`.
 - [x] **Step 5:** Same command → all earlier inventory tests (31) and the 5 new reader tests pass.
-- [ ] **Step 6:** Ask to commit: `refactor: share outbox and message handling through common`.
+- [x] **Step 6:** Ask to commit: `refactor: share outbox and message handling through common`.
 
 ### Task 3: inventory-service sells seats
 
@@ -125,13 +125,13 @@ return 1
 `SeatSaleService.confirm`: (1) seat already has this `sold_order_ref` in MySQL → return; (2) `RedisInventory.confirm` is false → `reject`; (3) otherwise `sell`.
 `SaleStore.sell`, in one transaction: run the spec's conditional update. 1 row → add `SeatSold`. 0 rows → read the owner again: this order → add nothing; anyone else, or no such seat → add `SeatRejected`.
 
-- [ ] **Step 1:** Extend `RedisInventoryIT`:
+- [x] **Step 1:** Extend `RedisInventoryIT`:
   - `confirmRemovesExpiry`: hold key and user key both have TTL -1.
   - `confirmByOtherOrderIsRefused`: returns false and the TTL stays above 0.
   - `soldSeatsCountAfterHoldTtl`: hold and confirm 4 seats; a 5th claim at `now + 301s` → LIMIT_EXCEEDED.
   - `claimAfterSaleKeepsUserKey`: confirm 1 seat, claim another; the user key's TTL is still -1.
   - `releaseCannotFreeSoldSeat`: release after confirm; another user's claim → TAKEN.
-- [ ] **Step 2:** Write `SeatSaleIT`, calling `SeatSaleService` directly and reading the `outbox` table:
+- [x] **Step 2:** Write `SeatSaleIT`, calling `SeatSaleService` directly and reading the `outbox` table:
   - `confirmSellsSeat`: `sold_order_ref` set, one `SeatSold`, stats `sold` is 1.
   - `expiredHoldIsRejected`: delete the Redis hold key first → one `SeatRejected`, seat not sold.
   - `duplicateConfirmSendsNothing`: confirm twice → one `SeatSold` in total.
@@ -140,9 +140,9 @@ return 1
   - `failedSaveCanBeRetried`: `SaleStore` spy throws once; the second call sells the seat.
   - `commandFromKafkaSellsSeat`: send `ConfirmSeat` to the real topic; within 10s the seat is sold.
   - `releaseCommandFreesSeat`: send `ReleaseSeat`; within 10s another user can hold the seat.
-- [ ] **Step 3:** `.\mvnw.cmd -B -pl inventory-service -am verify` → the new tests fail.
-- [ ] **Step 4:** Implement. Add `NewTopic` beans for `seat-commands` and `seat-commands-dlt`.
-- [ ] **Step 5:** Same command → passes. Then remove the `ZCOUNT` check, and separately step 1 of `confirm`; watch `claimAfterSaleKeepsUserKey` and `duplicateConfirmAfterRedisLossSendsNothing` fail, and restore both.
+- [x] **Step 3:** `.\mvnw.cmd -B -pl inventory-service -am verify` → the new tests fail.
+- [x] **Step 4:** Implement. Add `NewTopic` beans for `seat-commands` and `seat-commands-dlt`.
+- [x] **Step 5:** Same command → passes. Then remove the `ZCOUNT` check, and separately step 1 of `confirm`; watch `claimAfterSaleKeepsUserKey` and `duplicateConfirmAfterRedisLossSendsNothing` fail, and restore both.
 - [ ] **Step 6:** Log the `claim.lua` expiry trap in `learnings.md`. Ask to commit: `feat: sell held seats with a final MySQL guard`.
 
 ### Task 4: booking-service: orders, replies and API

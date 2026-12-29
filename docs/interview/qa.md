@@ -77,3 +77,8 @@
 - **Q: Your consumer retries for a minute. Doesn't that block other messages?** A: Yes, everything behind it in the same partition waits. I accept that because it keeps one concert's messages in order, and the usual cause, a database outage, would fail the next message too. Unreadable messages skip the retries, so they don't block anything.
 - **Q: What does a shared library cost you in microservices?** A: Both services must agree on the outbox code, so a breaking change affects both. They're built from one repository, so tests catch that together. The data stays separate: each service has its own outbox table.
 - **Q: How do you know moving the outbox didn't break it?** A: I moved the classes without changing their logic, and the existing relay tests, including the regression tests for a slow Kafka and a large backlog, still pass against the moved code.
+
+## M4 Task 3: selling a seat
+- **Q: Redis already guarantees one holder. Why check again in MySQL?** A: Redis can lose its data. The seat would then look free, and a second buyer could hold and pay for it. The conditional update in MySQL refuses the second sale, and that buyer's authorization is cancelled.
+- **Q: What if the service dies after Redis is updated but before MySQL?** A: Kafka hasn't had the command confirmed, so it delivers it again. Redis says yes again for the same order, and MySQL then saves the sale. Until then the seat is blocked, which is the safe side.
+- **Q: Why ask MySQL first whether the seat is already sold to this order?** A: A duplicate command after Redis lost its data would find no hold and send SeatRejected, which could cancel the payment for a completed sale. I removed the check on purpose, and the test for this case failed.

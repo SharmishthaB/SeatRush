@@ -14,3 +14,10 @@ Code I still need to read and be able to explain. Claude adds items after each t
 - [ ] `common/.../messaging/KafkaErrorConfig.java`: what is retried, for how long, and what skips straight to the dead-letter topic.
 - [ ] `common/.../outbox/Outbox.java`: why `Propagation.MANDATORY`.
 - [ ] `InventoryApplication.java`: why it needs three annotations that name `dev.seatrush.common`.
+
+## M4 Task 3: inventory-service sells seats
+- [ ] `inventory-service/.../SeatSaleService.java`: the order of the three steps, and what happens if the service dies between them.
+- [ ] `SaleStore.sell` and `SeatRepository.sell`: the final guard, and why it looks up the owner again when no row changed.
+- [ ] `redis/confirm.lua` and the end of `redis/claim.lua`: why sold seats get an infinite score, and when the user's list may expire.
+- [ ] `SeatCommandListener.java`: how the sealed `switch` handles messages that aren't commands.
+- [ ] `SeatSaleIT.java`: pick two tests and explain the real failure each one imitates.

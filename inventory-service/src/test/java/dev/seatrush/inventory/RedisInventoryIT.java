@@ -16,12 +16,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
 @SpringBootTest
 @Import(TestcontainersConfig.class)
 class RedisInventoryIT {
 
     @Autowired RedisInventory inventory;
+    @Autowired StringRedisTemplate redis;
 
     private final Instant now = Instant.now();
     private String eventId;
@@ -78,6 +80,52 @@ class RedisInventoryIT {
 
         inventory.release(eventId, "s1", "alice", "o1");
         assertThat(inventory.claim(eventId, "s1", "bob", "o2", now)).isEqualTo(ClaimResult.HELD);
+    }
+
+    /** Seconds until the key expires; -1 = never. */
+    private long ttl(String key) {
+        return redis.getExpire(key);
+    }
+
+    private void holdAndSell(String seatId, String userId, String orderRef) {
+        assertThat(inventory.claim(eventId, seatId, userId, orderRef, now)).isEqualTo(ClaimResult.HELD);
+        assertThat(inventory.confirm(eventId, seatId, userId, orderRef)).isTrue();
+    }
+
+    @Test
+    void confirmRemovesExpiry() {
+        holdAndSell("s1", "alice", "o1");
+        assertThat(ttl("hold:{" + eventId + "}:s1")).isEqualTo(-1);
+        assertThat(ttl("user:{" + eventId + "}:alice")).isEqualTo(-1);
+    }
+
+    @Test
+    void confirmByOtherOrderIsRefused() {
+        inventory.claim(eventId, "s1", "alice", "o1", now);
+        assertThat(inventory.confirm(eventId, "s1", "bob", "o2")).isFalse();
+        assertThat(ttl("hold:{" + eventId + "}:s1")).isPositive();
+    }
+
+    @Test
+    void soldSeatsCountAfterHoldTtl() {
+        for (int i = 1; i <= 4; i++) holdAndSell("s" + i, "alice", "o" + i);
+        Instant later = now.plus(Duration.ofSeconds(inventory.holdTtlSeconds() + 1));
+        assertThat(inventory.claim(eventId, "s5", "alice", "o5", later)).isEqualTo(ClaimResult.LIMIT_EXCEEDED);
+    }
+
+    /** A new hold must not put an expiry back on the user's list, or their sold seats would stop counting. */
+    @Test
+    void claimAfterSaleKeepsUserKey() {
+        holdAndSell("s1", "alice", "o1");
+        inventory.claim(eventId, "s2", "alice", "o2", now);
+        assertThat(ttl("user:{" + eventId + "}:alice")).isEqualTo(-1);
+    }
+
+    @Test
+    void releaseCannotFreeSoldSeat() {
+        holdAndSell("s1", "alice", "o1");
+        inventory.release(eventId, "s1", "alice", "o1");
+        assertThat(inventory.claim(eventId, "s1", "bob", "o2", now)).isEqualTo(ClaimResult.TAKEN);
     }
 
     @Test

@@ -24,6 +24,17 @@ public class InventoryApplication {
         return TopicBuilder.name(Topics.SEAT_EVENTS).partitions(3).replicas(1).build();
     }
 
+    @Bean
+    NewTopic seatCommandsTopic() {
+        return TopicBuilder.name(Topics.SEAT_COMMANDS).partitions(3).replicas(1).build();
+    }
+
+    /** Same partition count as the topic it serves: a failed message keeps its partition number. */
+    @Bean
+    NewTopic seatCommandsDeadLetterTopic() {
+        return TopicBuilder.name(Topics.SEAT_COMMANDS + "-dlt").partitions(3).replicas(1).build();
+    }
+
     public static void main(String[] args) {
         SpringApplication.run(InventoryApplication.class, args);
     }
