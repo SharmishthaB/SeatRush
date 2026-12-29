@@ -70,7 +70,7 @@ services:
         condition: service_healthy   # don't start until MySQL answers pings
 
   inventory-service:
-    # Approach B, step 1: Redis claim + outbox. Needs the jar built first, like baseline-service.
+    # Approach B: holds seats in Redis and sells them. Needs the jar built first, like baseline-service.
     build: ./inventory-service
     ports:
       - "127.0.0.1:8081:8081"
@@ -84,6 +84,31 @@ services:
       mysql:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  payment-service:
+    # Mock payment gateway. Forgets all payments when it restarts.
+    build: ./payment-service
+    ports:
+      - "127.0.0.1:8083:8083"
+    environment:
+      SEATRUSH_PAYMENT_DECLINE_RATE: ${PAYMENT_DECLINE_RATE:-0}   # e.g. 0.3 declines about 30%
+
+  booking-service:
+    # Approach B: runs the saga. Doesn't wait for payment-service, because it retries until that is up.
+    build: ./booking-service
+    ports:
+      - "127.0.0.1:8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/seatrush_booking
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:?set MYSQL_USER in .env}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      SEATRUSH_PAYMENT_BASE_URL: http://payment-service:8083
+    depends_on:
+      mysql:
         condition: service_healthy
       kafka:
         condition: service_healthy

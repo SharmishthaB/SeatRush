@@ -1,0 +1,11 @@
+# 022: Share the outbox code through `common`
+- Date: 2026-12-29
+- Status: Accepted (built in M4)
+- Context: booking-service needs the same outbox (entity, repository, relay) that inventory-service has.
+- Options considered:
+  - Move it to `common`, with the topic as a setting. Pro: one copy of code that already had two bugs fixed (010, 015). Con: both services depend on the same code, and `common` now needs Spring.
+  - Copy it into booking-service. Pro: the services stay independent. Con: every fix must be made twice.
+- Decision: move it to `common` (approved by the user with the M4 design).
+- Why (trade-offs): everything is in one repository and built together, so a shared change is easy to test. A missed fix in a copy is the bigger risk.
+- Consequences: each service still has its own `outbox` table in its own database. baseline-service doesn't use `common`, so it isn't affected.
+- Interview angle: "I share the outbox code but not the data. Separate teams releasing separately would push me towards a versioned library or a copy."

@@ -53,3 +53,52 @@
 - **Q: Why a new Flyway migration instead of editing V1?** A: Flyway stores a checksum of every migration it has run. Editing V1 would fail validation on any database that already ran it, so changes always go in a new version.
 - **Q: Your relay now loops. Can it loop forever?** A: It continues only while every row of a full batch was sent, so any failure ends it. It could run for a long time if new rows arrived faster than it sends them, but each batch is a separate transaction, so its locks are still released.
 - **Q: Why did you delete a test?** A: It tested a function that existed only in the test file, so no change to real behaviour could make it fail. M4's real `switch` over the sealed interface gives the same compile-time check.
+
+## M4 design: payment order (decision 020, not built yet)
+- **Q: The seat is sold but the capture fails. Now what?** A: The seat stays sold and I retry the capture with the same idempotency key. If it keeps failing, it goes to the dead-letter topic for a person to handle. The risk is an unpaid sold seat, which I prefer to a charged buyer with no seat.
+- **Q: The authorize call times out. Did it work?** A: Unknown, so I retry with the same idempotency key, which can't authorize twice. If the hold expires first, I cancel the payment, and the cancel also blocks an authorization that arrives later.
+- **Q: Why not just charge and refund?** A: It's one step fewer, but it takes money from people who lost the seat, and refunds are slow and can fail. The cost of my choice is an extra state and no support for payment methods that can't authorize separately.
+
+## M4 design: service communication (decision 021, not built yet)
+- **Q: Why not add partitions instead of a worker?** A: The key is eventId, so one concert always uses one partition however many there are. Keying by order would spread the load, but then messages about the same seat could arrive out of order.
+- **Q: inventory-service is down when an order needs its seat sold. What happens?** A: The command waits in Kafka and the order stays in CONFIRMING. When inventory is back, it checks whether the order still holds the seat. If not, it rejects, and booking cancels the authorization.
+- **Q: What if payment-service is down instead?** A: The worker retries with a growing delay until the hold deadline. After that it stops trying to authorize and cancels the payment, so the buyer isn't charged.
+
+## M4 design: corrections (decisions 022-024, not built yet)
+- **Q: Earlier you planned a processed-events table. Why did you drop it?** A: Each message is tied to one order and one expected state, so a conditional update already ignores repeats and late messages. A consumer without its own state, such as an email sender, would still need the table.
+- **Q: Where does a failed capture go?** A: To the order state CAPTURE_FAILED, not the dead-letter topic as I first wrote. Capture is an HTTP call, so there is no message to move.
+
+## M4 Task 1: mock payment-service
+- **Q: Two copies of the same authorize call arrive together. Can one be approved and the other declined?** A: No. The decision happens inside `ConcurrentHashMap.compute`, which is atomic per key, so the second call sees the stored result. A test sends 100 parallel copies for each of 50 orders and expects one answer per order. This works for one instance only; with several I'd use a database row.
+- **Q: Why can you cancel a payment that doesn't exist?** A: If an authorize call timed out, I don't know whether it arrived. Storing CANCELLED means a late authorize is refused instead of reserving money for a buyer who has already lost the seat.
+- **Q: What does your mock not show?** A: Real gateways have amounts, webhooks, expiring authorizations and more failure types. Mine also forgets everything on restart. It covers the cases my saga must handle: slow replies, declines and repeated calls.
+
+## M4 Task 2: shared messages, outbox and error handling
+- **Q: Your consumer retries for a minute. Doesn't that block other messages?** A: Yes, everything behind it in the same partition waits. I accept that because it keeps one concert's messages in order, and the usual cause, a database outage, would fail the next message too. Unreadable messages skip the retries, so they don't block anything.
+- **Q: What does a shared library cost you in microservices?** A: Both services must agree on the outbox code, so a breaking change affects both. They're built from one repository, so tests catch that together. The data stays separate: each service has its own outbox table.
+- **Q: How do you know moving the outbox didn't break it?** A: I moved the classes without changing their logic, and the existing relay tests, including the regression tests for a slow Kafka and a large backlog, still pass against the moved code.
+
+## M4 Task 3: selling a seat
+- **Q: Redis already guarantees one holder. Why check again in MySQL?** A: Redis can lose its data. The seat would then look free, and a second buyer could hold and pay for it. The conditional update in MySQL refuses the second sale, and that buyer's authorization is cancelled.
+- **Q: What if the service dies after Redis is updated but before MySQL?** A: Kafka hasn't had the command confirmed, so it delivers it again. Redis says yes again for the same order, and MySQL then saves the sale. Until then the seat is blocked, which is the safe side.
+- **Q: Why ask MySQL first whether the seat is already sold to this order?** A: A duplicate command after Redis lost its data would find no hold and send SeatRejected, which could cancel the payment for a completed sale. I removed the check on purpose, and the test for this case failed.
+
+## M4 Task 4: booking-service orders and replies
+- **Q: Why does one service orchestrate instead of each reacting to events?** A: The whole purchase is visible in one table, so I can see where an order is stuck and handle deadlines in one place. The cost is that booking-service knows about payment and inventory. With only a notification service to add, that one can simply listen.
+- **Q: How did you test the dead-letter topic?** A: With a real Kafka. I send broken JSON, an old message with a missing field and a message of the wrong kind, then a good one for the same concert. The first three land in the dead-letter topic and the good one still creates its order. Other tests cover a failure that recovers and one that doesn't.
+- **Q: A buyer asks for their order right after holding a seat and gets 404. Is that a bug?** A: It's eventual consistency. The order exists once `SeatHeld` has travelled through the outbox and Kafka, usually after about a second (the outbox polls every second; I haven't measured the full delay). The client should retry.
+
+## M4 Task 5: payment worker
+- **Q: Two workers call authorize for the same order. Is the buyer charged twice?** A: No. The lease makes it unlikely, because it lasts 10s and a call takes at most about 4s. If it still happens, payment-service returns the stored result for that order number, and only one worker's conditional update moves the order.
+- **Q: The hold runs out while you wait for an authorization. What happens?** A: If the answer is yes, I still ask inventory to sell the seat, and it refuses because the hold is gone, so I cancel. If there was no answer, the next try sees the deadline has passed and cancels instead of authorizing again.
+- **Q: Capture gives up after 10 tries, but cancel never does. Why?** A: A failed capture means someone has a seat they haven't paid for, so a person should look at it. A failed cancel only means reserved money hasn't been freed yet, and repeating it is harmless.
+
+## M4 Task 6: the whole saga
+- **Q: You kill booking-service in the middle of an order. What is lost?** A: Nothing. The order's state is in MySQL and unread messages wait in Kafka. I tested two moments: before the order was saved, and while it waited for inventory. Both orders finished after a restart. I tested each once by hand; automated chaos tests are planned for M6.
+- **Q: How do you know money and seats agree?** A: I ran 100 orders with about 30% declines, then compared the two databases: 71 confirmed orders, 71 sold seats, and no order whose status disagreed with the seat's owner.
+- **Q: How would you scale the saga?** A: Orders are claimed with SKIP LOCKED, so I can add booking-service instances. The limit is one partition per concert, so one very large sale is handled by one consumer. That consumer only does short database writes. I haven't measured its maximum.
+
+## M4 audit fixes
+- **Q: payment-service is down and every batch is full. Does `runAll` loop forever?** A: No. A failed order gets a later retry time, so it isn't due again at once. The loop ends when fewer than 50 orders are due, and the failed ones come back after their wait.
+- **Q: You always take CAPTURING orders first. Can the others starve?** A: Not for long. An order only reaches CAPTURING after being authorized, so captures can't keep growing without authorizations. Failed captures wait longer each time and stop after 10 tries.
+- **Q: What does FORCE INDEX cost you?** A: The query is tied to the index name, so dropping or renaming that index breaks it. I accept that because the locking depends on the index, and a test covers it.

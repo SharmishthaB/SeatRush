@@ -63,3 +63,40 @@ One inventory run, same command, load and machine, on a freshly rebuilt service:
 
 ### Check after audit fixes 5-11 (2026-12-24)
 One inventory run, same command, load and machine: held 500, holdRows 500, doubleHeld 0; 146,482 requests (2,424 req/s average); 500 / 145,980 / 0 for 200 / 409 / 503; p50 3.2ms, p95 179ms, p99 344ms; 3,417 dropped iterations; k6 exit 0. Latency is slower than the previous check (p99 99.9ms) but within the range of the two recorded M3 runs (294-477ms), so single runs vary a lot. Longest created-to-sent outbox delay: 1.1s (5.9s and 1.7s in the recorded runs).
+
+## M4: booking saga, end-to-end correctness check
+
+Not a speed test. It checks that payments and seats agree when some payments are declined.
+
+- **Date:** 2026-12-30
+- **Command:** a one-off bash script (not in the repository): seed 100 seats, set `PAYMENT_DECLINE_RATE=0.3`, send 100 holds for 100 users with `curl`, 10 at a time, then wait until every order is final.
+- **Machine:** same laptop, Docker version and VM as the M2 section. The whole Compose stack ran in Docker.
+- **System under test:** branch `m4-booking-saga`, service code at commit `871bb41`, one instance of each service, payment delay 100ms.
+
+| Check | Result |
+|---|---|
+| Holds accepted | 100 of 100 |
+| Orders CONFIRMED / DECLINED / CANCELLED / CAPTURE_FAILED | 71 / 29 / 0 / 0 |
+| Seats sold | 71 |
+| Orders whose status disagrees with the seat's owner | 0 |
+| Time from first hold until all orders were final | about 8s (one run, checked once per second) |
+
+Messages in Kafka after all of the day's checks (105 orders): 180 on `seat-events`, 105 on `seat-commands`, 0 on both dead-letter topics, and 0 unsent outbox rows.
+
+**Crash check, same day:** `docker compose kill booking-service` right after a hold (before the order was saved), and again with an order in CONFIRMING. After a restart both orders became CONFIRMED. One run each.
+
+## M4 audit: rows locked by one payment worker (bug 017)
+
+Not a speed test. It counts the rows one worker's claim locks, and what a second worker gets meanwhile.
+
+- **Date:** 2026-12-30
+- **Command:** a one-off bash script (not in the repository): run the claim query (limit 50, READ COMMITTED) in an open transaction, count rows in `performance_schema.data_locks`, then run the same query from a second connection.
+- **Machine:** same laptop, Docker version and VM as the M2 section. A throwaway `mysql:8.4` container with the booking schema.
+
+| Query | Orders in table / due | Order rows locked | Second worker got |
+|---|---|---|---|
+| Three statuses (before) | 5,000 / 300 | 300 | 0 |
+| Three statuses (before) | 5,000 / 5,000 | 5,000 | 0 |
+| One status, without `FORCE INDEX` | 10,000 / 10,000 | 50 | 50 |
+
+One run each. `FORCE INDEX` was added afterwards because the 60-order integration test still failed without it.

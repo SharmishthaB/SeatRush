@@ -10,6 +10,7 @@ public class Seat {
     private String id;
     private String eventId;
     private String label;
+    private String soldOrderRef; // null = not sold; only SeatRepository.sell sets it
 
     protected Seat() {
         // required by JPA

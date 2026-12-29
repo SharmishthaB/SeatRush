@@ -17,6 +17,8 @@ spring:
     redis:
       timeout: 2s # the client's default is 60s; fail fast like the MySQL pool above
   kafka:
+    consumer:
+      auto-offset-reset: earliest # a new consumer starts with the oldest message instead of skipping waiting ones
     producer:
       # Kafka 3+ clients already default to acks=all and idempotence=true; only cap how long
       # send() may block on a missing broker, since the relay holds a DB transaction meanwhile.
@@ -29,6 +31,9 @@ spring:
 seatrush:
   hold-ttl-seconds: 300
   user-limit: 4
+  kafka:
+    retry-ms: 60000 # how long a failing message is retried before it goes to the dead-letter topic
   outbox:
+    topic: seat-events
     poll-ms: 1000
     batch-size: 100

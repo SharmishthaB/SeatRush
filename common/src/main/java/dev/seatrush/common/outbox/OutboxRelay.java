@@ -1,4 +1,4 @@
-package dev.seatrush.inventory;
+package dev.seatrush.common.outbox;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -28,16 +28,17 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 public class OutboxRelay {
 
-    static final String TOPIC = "seat-events";
     private static final Logger log = LoggerFactory.getLogger(OutboxRelay.class);
 
     private final OutboxRepository outbox;
     private final KafkaTemplate<String, String> kafka;
     private final TransactionTemplate transaction;
+    private final String topic;
     private final int batchSize;
 
     OutboxRelay(OutboxRepository outbox, KafkaTemplate<String, String> kafka,
                 PlatformTransactionManager transactionManager,
+                @Value("${seatrush.outbox.topic}") String topic,
                 @Value("${seatrush.outbox.batch-size}") int batchSize) {
         this.outbox = outbox;
         this.kafka = kafka;
@@ -45,6 +46,7 @@ public class OutboxRelay {
         // MySQL's default level would also lock the gap where new outbox rows go,
         // so every new hold would wait until the relay's transaction ends (bug 010).
         this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        this.topic = topic;
         this.batchSize = batchSize;
     }
 
@@ -58,7 +60,7 @@ public class OutboxRelay {
     }
 
     /** Sends the whole batch first, then waits, so a slow Kafka costs ~2s per batch, not 2s per row. Returns rows sent. */
-    int relayBatch() {
+    public int relayBatch() {
         return transaction.execute(status -> relayBatchInTransaction());
     }
 
@@ -95,8 +97,8 @@ public class OutboxRelay {
     }
 
     /** The type travels as a header because different events can have identical JSON fields (decision 019). */
-    private static ProducerRecord<String, String> toRecord(OutboxEvent row) {
-        var message = new ProducerRecord<>(TOPIC, row.getAggregateId(), row.getPayload());
+    private ProducerRecord<String, String> toRecord(OutboxEvent row) {
+        var message = new ProducerRecord<>(topic, row.getAggregateId(), row.getPayload());
         message.headers().add("eventType", row.getEventType().getBytes(StandardCharsets.UTF_8));
         return message;
     }

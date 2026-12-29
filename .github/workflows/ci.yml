@@ -25,16 +25,19 @@ jobs:
       - name: Build and test
         run: ./mvnw -B verify
 
-      # Proves each service's Dockerfile still builds (uses the jar from the step above).
-      - name: Build Docker images
-        run: |
-          docker build -t seatrush/baseline-service ./baseline-service
-          docker build -t seatrush/inventory-service ./inventory-service
-
-      # Boots everything from an empty MySQL volume, as a new clone would (regression check for bug 008).
+      # Builds each service's image (uses the jars from the step above), then boots everything
+      # from an empty MySQL volume, as a new clone would (regression check for bug 008).
       - name: Smoke test the Compose stack
         run: |
           cp .env.example .env
           docker compose up -d --build --wait
           curl -sSf --retry 20 --retry-delay 3 --retry-all-errors localhost:8080/api/baseline/events/ci/stats
           curl -sSf --retry 20 --retry-delay 3 --retry-all-errors localhost:8081/api/inventory/events/ci/stats
+
+      # Real services, real Kafka: one order that is paid, and one that is declined.
+      - name: Smoke test the booking saga
+        run: scripts/saga-smoke.sh
+
+      - name: Show service logs if something failed
+        if: failure()
+        run: docker compose logs --tail 200 booking-service inventory-service payment-service

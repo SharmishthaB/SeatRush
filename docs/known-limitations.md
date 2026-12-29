@@ -9,10 +9,18 @@ Honest list of shortcuts, gaps, and what I would do next.
 - **Load test is single-machine.** k6 and the service share one 4-CPU Docker VM, and k6 could not reach its 5,000 req/s target (VU cap).
 
 ## Inventory service (M3)
-- **It holds seats but doesn't sell them.** A hold expires after 5 minutes and nothing turns it into a booking yet. Next: the payment and booking saga (M4).
 - **Redis and MySQL can disagree for up to 5 minutes.** If the process dies between the Redis claim and the MySQL write, the seat stays blocked until the TTL frees it. The same happens after a MySQL error whose outcome is unknown (decision 018). Next: a reconciler (M6).
-- **Losing Redis data loses the live holds.** Compose gives Redis no volume, and nothing rebuilds holds or seat lists from MySQL. A held seat could then be claimed again once seats are re-seeded.
+- **Losing Redis data loses the live holds.** Compose gives Redis no volume, and nothing rebuilds holds or seat lists from MySQL. A held seat could then be claimed again once seats are re-seeded. A sold seat can't be sold twice, because MySQL refuses the second sale, but the losing order still counts towards that buyer's 4-seat limit.
 - **Every hold request reads MySQL first** (idempotency lookup), so losers still use a pooled connection. It caused no 503s in the M3 runs; the limit was not measured.
-- **Outbox delivery is at-least-once and can reorder after a partial failure.** Consumers must deduplicate (M4). Sent rows are never deleted.
+- **Outbox delivery is at-least-once and can reorder after a partial failure.** booking-service and inventory-service ignore repeats. Sent rows are never deleted.
 - **Maximum throughput is not measured.** The load test averages about 2,500 req/s, and the service completed about 95-97% of it.
 - **Local Kafka and Redis have no encryption or login.** Development only; Compose ports are bound to 127.0.0.1, so other machines can't reach them.
+
+## Booking saga (M4)
+- **payment-service forgets everything on restart.** A sold order whose payment is forgotten ends in CAPTURE_FAILED. It is a mock; a real gateway keeps its own records.
+- **An order can wait in CONFIRMING without a limit.** Cancelling on a guess would be wrong, because the seat may already be sold. If its `ConfirmSeat` message ends in the dead-letter topic, the order waits until someone replays it.
+- **Nobody is alerted.** Dead-letter messages and CAPTURE_FAILED orders are only visible if you look for them, and replaying is manual. Next: metrics and alerts (M6).
+- **Repeating a hold request after a sale can say EXPIRED.** The hold endpoint knows only about holds. `GET /api/bookings/{orderRef}` has the real status.
+- **`X-User-Id` is trusted.** There is no login, so anyone who knows an order number and its user ID can read that order.
+- **No amounts or prices.** The mock authorizes "a payment", not a sum of money.
+- **Not load-tested.** The end-to-end check used 100 orders; the k6 test still covers only holds.

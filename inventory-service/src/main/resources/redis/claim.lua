@@ -17,5 +17,8 @@ if redis.call('ZCARD', KEYS[3]) >= limit then return 'LIMIT_EXCEEDED' end
 
 redis.call('SET', KEYS[2], orderRef, 'EX', ttl)
 redis.call('ZADD', KEYS[3], now + ttl * 1000, seatId)
-redis.call('PEXPIRE', KEYS[3], ttl * 1000)
+-- Sold seats have an infinite score and must keep counting, so a list that contains one never expires.
+if redis.call('ZCOUNT', KEYS[3], '+inf', '+inf') == 0 then
+    redis.call('PEXPIRE', KEYS[3], ttl * 1000)
+end
 return 'HELD'

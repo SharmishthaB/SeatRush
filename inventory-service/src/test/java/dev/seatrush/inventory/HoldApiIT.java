@@ -78,6 +78,17 @@ class HoldApiIT {
         assertThat(api.stats(eventId).get("held").asInt()).isEqualTo(1);
     }
 
+    /** Hibernate writes UTC, so MySQL's own clock (NOW) can be compared with it, whatever time zone this machine uses. */
+    @Test
+    void expiryIsComparableWithMySqlClock() {
+        String seatId = api.seed(eventId, 1).getFirst();
+        api.hold(eventId, seatId, "user-1", key("k1"));
+
+        Integer secondsLeft = jdbc.queryForObject(
+                "SELECT TIMESTAMPDIFF(SECOND, NOW(3), expires_at) FROM hold WHERE event_id = ?", Integer.class, eventId);
+        assertThat(secondsLeft).isBetween(270, 300);
+    }
+
     @Test
     void retrySameKeyReturnsSameHold() {
         String seatId = api.seed(eventId, 1).getFirst();

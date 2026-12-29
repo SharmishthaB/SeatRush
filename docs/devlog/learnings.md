@@ -35,3 +35,28 @@
 - 2026-12-24: **Collation** (gotcha): MySQL's rule for comparing text. The default ignores case and accents; `utf8mb4_0900_bin` compares exactly.
 - 2026-12-24: **Self-invocation** (gotcha): calling an `@Transactional` method from the same class skips Spring's proxy, so no transaction starts. Use `TransactionTemplate` or a separate bean.
 - 2026-12-24: **Docker port binding**: `"6379:6379"` listens on every network address of the machine; `"127.0.0.1:6379:6379"` only on the machine itself.
+- 2026-12-29: **Authorize vs capture**: authorizing a card reserves the money; capturing takes it. An authorization can be cancelled before capture, so nothing needs refunding.
+- 2026-12-29: **Saga pivot**: the step after which a saga stops undoing and only retries forward. In M4 it is marking the seat SOLD.
+- 2026-12-29: **Head-of-line blocking**: one slow message delays everything behind it in the same Kafka partition. Keep consumers fast and move slow calls to a worker.
+- 2026-12-29: **`ConcurrentHashMap.compute`**: reads and changes one key as a single step, so two threads can't both act on the old value. `get` followed by `put` can. If the function throws, the old value stays.
+- 2026-12-29: **Lost reply**: the server did the work, but the caller gave up before the answer arrived. The mock changes its state first and waits afterwards, so tests can produce this case.
+- 2026-12-30: **Command vs event**: an event says what happened and can't be refused; a command asks for something and can be.
+- 2026-12-30: **Dead-letter topic**: where a message goes when it can't be processed. Retry temporary failures first; send unreadable messages there at once, because retrying can't fix them.
+- 2026-12-30: **`Propagation.MANDATORY`**: the method throws if the caller has no transaction. `Outbox.add` uses it, because an outbox row saved on its own guarantees nothing.
+- 2026-12-30: **Missing JSON fields** (gotcha): Jackson fills a missing record field with null instead of failing. `FAIL_ON_MISSING_CREATOR_PROPERTIES` and `FAIL_ON_NULL_CREATOR_PROPERTIES` make it fail while reading.
+- 2026-12-30: **Time zones** (gotcha): Hibernate stores an `Instant` as UTC, so comparing with MySQL's `NOW(3)` works here (the MySQL container's clock is UTC). This answers the open question from M3. But reading the same column with `JdbcTemplate` as an `Instant` uses this laptop's zone and was 5h30 off. Read times through Hibernate, or let MySQL compare them.
+- 2026-12-30: **Final guard**: Redis decides quickly, but the sale only counts if `UPDATE seat ... WHERE sold_order_ref IS NULL` changes a row. MySQL locks that row during the update, so only one order can win.
+- 2026-12-30: **Expiry on a shared key** (gotcha): `claim.lua` set a 5-minute expiry on the user's whole seat list with every hold. Once sold seats were on that list, a new hold would have made them expire too, and the 4-seat limit would have reset. Sold seats now have an infinite score, and a list containing one never expires.
+- 2026-12-30: **Redis TTL -1** means the key never expires. Here that marks a sold seat, so `release.lua` refuses to free it.
+- 2026-12-30: **Saga orchestrator**: one service stores the state of the whole purchase and decides the next step. The alternative, choreography, has no central state: each service reacts to the others' events.
+- 2026-12-30: **Conditional update as a state machine**: `UPDATE ... SET status = <new> WHERE status = <old>` checks and moves in one step. 0 rows changed means the message was repeated or late.
+- 2026-12-30: **`INSERT IGNORE`** (gotcha): it also hides other errors, such as text that is too long. `ON DUPLICATE KEY UPDATE order_ref = order_ref` ignores only duplicates.
+- 2026-12-30: **Auto-created topics** (gotcha): by default Kafka creates a missing topic with 1 partition when someone sends to it. Both services declare the topics they share, so it doesn't matter which starts first.
+- 2026-12-30: **Lease**: a claim that runs out by itself. The worker moves `next_attempt_at` 10s ahead, so nobody else takes the order. If the worker dies, nobody has to clean up.
+- 2026-12-30: **Exponential backoff**: wait twice as long after each failure (1s, 2s, 4s ... up to 30s), so a struggling service gets room to recover.
+- 2026-12-30: **Transactions belong to a thread** (gotcha): Spring ties a transaction to the current thread, so asking "is a transaction active?" inside a worker thread always says no. The test counts database connections in use instead.
+- 2026-12-30: **End-to-end test**: runs the real services together. It checks what tests of single services can't: addresses, topic names, start order and message formats.
+- 2026-12-30: **Git Bash changes paths** (gotcha): on Windows it rewrites arguments like `/opt/kafka/...` into Windows paths, which breaks `docker compose exec`. Put `MSYS_NO_PATHCONV=1` before the command.
+- 2026-12-30: **SKIP LOCKED and sorting** (gotcha): InnoDB locks the rows it reads, not the rows it returns. If MySQL has to sort before `LIMIT` ("Using filesort" in `EXPLAIN`), one worker locks every matching row and the others get nothing.
+- 2026-12-30: **FORCE INDEX**: tells MySQL to use the named index instead of choosing by estimated cost. Useful when correctness or locking depends on the index, not only speed.
+- 2026-12-30: **Scheduled jobs share a thread** (gotcha): with virtual threads on, Spring runs all `fixedDelay` jobs on one thread, so a slow job delays the others.

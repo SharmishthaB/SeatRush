@@ -1,0 +1,17 @@
+# 020: Authorize the payment, mark the seat sold, then capture
+- Date: 2026-12-29
+- Status: Accepted (built in M4). The dead-letter part is replaced by 023
+- Context: a hold lasts 5 minutes. A payment can finish after that, when another buyer may already hold the seat. The spec only says to release the seat on failure or timeout.
+- Options considered:
+  - A. Charge, then refund if late. Pro: simple; the seat frees on time. Con: takes money from buyers who can't win.
+  - B. Freeze the hold while paying. Pro: a paying buyer never loses the seat. Con: a stuck payment blocks the seat, so it needs its own timeout.
+  - C. Don't start a charge after the deadline, and refund any that still finish late. Pro: fewer pointless charges than A. Con: still needs refunds. Stripe's docs say processing fees aren't returned, the credit takes about 5-10 business days, and a refund can fail.
+  - D. Authorize (reserve the money), mark the seat SOLD only if this order still holds it, then capture (take the money). If the seat is lost, cancel the authorization. Pro: a buyer who loses the seat is never charged. Con: one more payment step and a "sold but not yet captured" state; not every payment method supports it.
+- Decision: D (chosen by the user), keeping C's rule: never start an authorization after the hold deadline.
+- Why (trade-offs): one extra step avoids charging and refunding late buyers. Online card authorizations last about 5-7 days (Stripe docs), far longer than the 5-minute hold.
+- Consequences:
+  - No reply from payment: retry with the same idempotency key. If the hold expires first, cancel the payment; the cancel must also block an authorization that arrives later.
+  - Capture fails after the sale: the seat stays SOLD, and the capture is retried, then sent to the dead-letter topic.
+  - inventory-service must be able to mark a seat SOLD, in Redis and MySQL. Today it only knows "held".
+- Sources: https://docs.stripe.com/payments/place-a-hold-on-a-payment-method, https://docs.stripe.com/refunds, https://docs.stripe.com/api/idempotent_requests
+- Interview angle: "Selling the seat is the pivot of my saga. Before it, every step can be undone: free the seat, cancel the authorization. After it, I only retry forward, so I never take money for a seat the buyer didn't get."

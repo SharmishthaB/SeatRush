@@ -17,6 +17,8 @@ public class RedisInventory {
 
     private static final RedisScript<String> CLAIM =
             RedisScript.of(new ClassPathResource("redis/claim.lua"), String.class);
+    private static final RedisScript<Long> CONFIRM =
+            RedisScript.of(new ClassPathResource("redis/confirm.lua"), Long.class);
     private static final RedisScript<Long> RELEASE =
             RedisScript.of(new ClassPathResource("redis/release.lua"), Long.class);
 
@@ -42,6 +44,11 @@ public class RedisInventory {
                 seatId, orderRef, String.valueOf(now.toEpochMilli()),
                 String.valueOf(holdTtlSeconds), String.valueOf(userLimit));
         return ClaimResult.valueOf(result);
+    }
+
+    /** Makes the hold permanent. False if this order no longer holds the seat. */
+    public boolean confirm(String eventId, String seatId, String userId, String orderRef) {
+        return redis.execute(CONFIRM, List.of(holdKey(eventId, seatId), userKey(eventId, userId)), orderRef, seatId) == 1;
     }
 
     public void release(String eventId, String seatId, String userId, String orderRef) {

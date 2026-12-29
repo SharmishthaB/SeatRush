@@ -1,0 +1,12 @@
+# 021: booking-service uses HTTP to payment and Kafka to inventory
+- Date: 2026-12-29
+- Status: Accepted (built in M4)
+- Context: booking-service orchestrates the saga and must reach payment-service and inventory-service. All events of one concert share one Kafka partition (key = eventId), so slow work inside a consumer delays every later message of that concert.
+- Options considered:
+  - Kafka for everything. Pro: any service can be down and catch up later. Con: most code (payment would need a database, an outbox and a consumer), and unlike most real payment APIs.
+  - HTTP for everything after `SeatHeld`. Pro: least code, easy to debug. Con: both services must be up for an order to progress; Kafka is barely used.
+  - Mixed: HTTP to payment, Kafka to and from inventory. Pro: payment works like a real gateway, and the seat sale survives an inventory outage. Con: two styles, and booking needs its own outbox.
+- Decision: mixed (chosen by the user).
+- Why (trade-offs): each link gets the style that suits it, for the price of one more outbox.
+- Consequences: the `SeatHeld` consumer only saves the order; a worker makes the payment calls in parallel. The outbox polls every second, so each Kafka hop can add about 1s.
+- Interview angle: "Payment is an HTTP call because that is how real gateways work. I never make that call in the Kafka consumer: 500 seats at 2 seconds each in one partition would take about 1,000 seconds, and a hold lasts 300. The consumer saves the order, and a worker pays in parallel." (Arithmetic, not a measurement.)

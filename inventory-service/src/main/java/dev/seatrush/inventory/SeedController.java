@@ -46,6 +46,7 @@ class SeedController {
     Map<String, Long> stats(@PathVariable String eventId) {
         return Map.of(
                 "held", redis.countHolds(eventId),
+                "sold", seats.countByEventIdAndSoldOrderRefIsNotNull(eventId),
                 "holdRows", holds.countByEventId(eventId),
                 "doubleHeld", holds.countDoubleHeldSeats(eventId));
     }
