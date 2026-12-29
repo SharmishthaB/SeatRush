@@ -25,15 +25,8 @@ jobs:
       - name: Build and test
         run: ./mvnw -B verify
 
-      # Proves each service's Dockerfile still builds (uses the jar from the step above).
-      - name: Build Docker images
-        run: |
-          docker build -t seatrush/baseline-service ./baseline-service
-          docker build -t seatrush/inventory-service ./inventory-service
-          docker build -t seatrush/payment-service ./payment-service
-          docker build -t seatrush/booking-service ./booking-service
-
-      # Boots everything from an empty MySQL volume, as a new clone would (regression check for bug 008).
+      # Builds each service's image (uses the jars from the step above), then boots everything
+      # from an empty MySQL volume, as a new clone would (regression check for bug 008).
       - name: Smoke test the Compose stack
         run: |
           cp .env.example .env
