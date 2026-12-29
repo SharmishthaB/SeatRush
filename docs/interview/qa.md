@@ -67,3 +67,8 @@
 ## M4 design: corrections (decisions 022-024, not built yet)
 - **Q: Earlier you planned a processed-events table. Why did you drop it?** A: Each message is tied to one order and one expected state, so a conditional update already ignores repeats and late messages. A consumer without its own state, such as an email sender, would still need the table.
 - **Q: Where does a failed capture go?** A: To the order state CAPTURE_FAILED, not the dead-letter topic as I first wrote. Capture is an HTTP call, so there is no message to move.
+
+## M4 Task 1: mock payment-service
+- **Q: Two copies of the same authorize call arrive together. Can one be approved and the other declined?** A: No. The decision happens inside `ConcurrentHashMap.compute`, which is atomic per key, so the second call sees the stored result. A test sends 100 parallel copies for each of 50 orders and expects one answer per order. This works for one instance only; with several I'd use a database row.
+- **Q: Why can you cancel a payment that doesn't exist?** A: If an authorize call timed out, I don't know whether it arrived. Storing CANCELLED means a late authorize is refused instead of reserving money for a buyer who has already lost the seat.
+- **Q: What does your mock not show?** A: Real gateways have amounts, webhooks, expiring authorizations and more failure types. Mine also forgets everything on restart. It covers the cases my saga must handle: slow replies, declines and repeated calls.

@@ -38,3 +38,5 @@
 - 2026-12-29: **Authorize vs capture**: authorizing a card reserves the money; capturing takes it. An authorization can be cancelled before capture, so nothing needs refunding.
 - 2026-12-29: **Saga pivot**: the step after which a saga stops undoing and only retries forward. In M4 it is marking the seat SOLD.
 - 2026-12-29: **Head-of-line blocking**: one slow message delays everything behind it in the same Kafka partition. Keep consumers fast and move slow calls to a worker.
+- 2026-12-29: **`ConcurrentHashMap.compute`**: reads and changes one key as a single step, so two threads can't both act on the old value. `get` followed by `put` can. If the function throws, the old value stays.
+- 2026-12-29: **Lost reply**: the server did the work, but the caller gave up before the answer arrived. The mock changes its state first and waits afterwards, so tests can produce this case.
