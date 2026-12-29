@@ -37,6 +37,11 @@
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-mysql</artifactId>
         </dependency>
+        <!-- RestClient, Spring's HTTP client, for calls to payment-service (decision 021). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+        </dependency>
         <!-- spring-kafka + Boot 4's Kafka auto-configuration (a separate module since Boot 4), decision 014. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

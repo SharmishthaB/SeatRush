@@ -38,7 +38,8 @@ import dev.seatrush.common.messaging.Topics;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Real messages through a real Kafka: how orders are created and moved, and what happens to messages that fail. */
-@SpringBootTest(properties = "seatrush.kafka.retry-ms=2000")
+// The payment worker is off (1h interval), so only messages move the orders here.
+@SpringBootTest(properties = {"seatrush.kafka.retry-ms=2000", "seatrush.worker.poll-ms=3600000"})
 @Import(TestcontainersConfig.class)
 class OrderFlowIT {
 

@@ -23,6 +23,11 @@ spring:
       ddl-auto: validate
     open-in-view: false
 seatrush:
+  payment:
+    base-url: http://localhost:8083
+  worker:
+    poll-ms: 500
+    batch-size: 50 # orders handled at the same time
   kafka:
     retry-ms: 60000 # how long a failing message is retried before it goes to the dead-letter topic
   outbox:

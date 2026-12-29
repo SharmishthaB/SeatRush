@@ -28,3 +28,11 @@ Code I still need to read and be able to explain. Claude adds items after each t
 - [ ] `SeatEventListener.java`: why it never calls payment-service.
 - [ ] `BookingController.java`: why another user's order gives 404 instead of 403.
 - [ ] `OrderFlowIT.java`: the three failure tests (unreadable, temporary, lasting).
+
+## M4 Task 5: payment worker
+- [ ] `booking-service/.../PaymentWorker.java`: follow one order through `authorize`, `capture` and `cancel`, and name the pivot.
+- [ ] `OrderStore.claimDue`: how the lease works, and why it uses READ COMMITTED.
+- [ ] `PaymentWorker.runOnce`: why the transaction ends before the HTTP calls start.
+- [ ] `PaymentWorker.handle`: why a payment failure and any other error are treated differently.
+- [ ] `PaymentClient.java`: how the timeouts relate to the 10s lease.
+- [ ] `PaymentWorkerIT.deadlineDuringRetriesNeverAuthorizesAgain`: tell this story in your own words.

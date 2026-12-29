@@ -52,3 +52,6 @@
 - 2026-12-30: **Conditional update as a state machine**: `UPDATE ... SET status = <new> WHERE status = <old>` checks and moves in one step. 0 rows changed means the message was repeated or late.
 - 2026-12-30: **`INSERT IGNORE`** (gotcha): it also hides other errors, such as text that is too long. `ON DUPLICATE KEY UPDATE order_ref = order_ref` ignores only duplicates.
 - 2026-12-30: **Auto-created topics** (gotcha): by default Kafka creates a missing topic with 1 partition when someone sends to it. Both services declare the topics they share, so it doesn't matter which starts first.
+- 2026-12-30: **Lease**: a claim that runs out by itself. The worker moves `next_attempt_at` 10s ahead, so nobody else takes the order. If the worker dies, nobody has to clean up.
+- 2026-12-30: **Exponential backoff**: wait twice as long after each failure (1s, 2s, 4s ... up to 30s), so a struggling service gets room to recover.
+- 2026-12-30: **Transactions belong to a thread** (gotcha): Spring ties a transaction to the current thread, so asking "is a transaction active?" inside a worker thread always says no. The test counts database connections in use instead.

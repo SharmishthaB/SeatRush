@@ -1,8 +1,11 @@
 package dev.seatrush.booking;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.seatrush.common.events.SeatEvent;
@@ -12,6 +15,9 @@ import dev.seatrush.common.outbox.Outbox;
 /** Every change to an order. A move works only from the expected state, so repeated and late messages do nothing (decision 024). */
 @Repository
 class OrderStore {
+
+    /** How long a worker has an order to itself. Longer than a payment call can take (PaymentClient: 1s + 3s). */
+    static final Duration LEASE = Duration.ofSeconds(10);
 
     private final OrderRepository orders;
     private final Outbox outbox;
@@ -38,5 +44,23 @@ class OrderStore {
         boolean moved = move(orderRef, from, to);
         if (moved) outbox.add(command);
         return moved;
+    }
+
+    /**
+     * Takes due orders and pushes their next attempt 10s ahead, so no other worker takes them meanwhile.
+     * If this worker dies, that time passes and the order is due again.
+     * READ_COMMITTED, because MySQL's default level would also block new orders from being added (bug 010).
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public List<BookingOrder> claimDue(int limit) {
+        Instant now = Instant.now();
+        List<BookingOrder> due = orders.findDue(now, limit);
+        due.forEach(order -> order.lease(now.plus(LEASE))); // saved on commit
+        return due;
+    }
+
+    @Transactional
+    public void retryAt(String orderRef, OrderStatus expected, Instant when) {
+        orders.retryAt(orderRef, expected, when);
     }
 }

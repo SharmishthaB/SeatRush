@@ -8,7 +8,7 @@ import jakarta.persistence.Id;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** Read-only view of an order. Every change goes through OrderRepository's conditional updates, never through setters. */
+/** An order. Its status changes only through OrderRepository's conditional updates, never through a setter. */
 @Entity
 public class BookingOrder {
 
@@ -28,10 +28,17 @@ public class BookingOrder {
         // required by JPA
     }
 
+    /** Only for OrderStore.claimDue, which has locked this row. */
+    void lease(Instant until) {
+        attempts++;
+        nextAttemptAt = until;
+    }
+
     String getOrderRef() { return orderRef; }
     String getEventId() { return eventId; }
     String getSeatId() { return seatId; }
     String getUserId() { return userId; }
     OrderStatus getStatus() { return status; }
     Instant getHoldExpiresAt() { return holdExpiresAt; }
+    int getAttempts() { return attempts; }
 }

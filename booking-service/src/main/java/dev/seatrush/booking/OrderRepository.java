@@ -1,6 +1,7 @@
 package dev.seatrush.booking;
 
 import java.time.Instant;
+import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -25,4 +26,16 @@ interface OrderRepository extends JpaRepository<BookingOrder, String> {
             WHERE o.orderRef = :orderRef AND o.status = :from
             """)
     int move(String orderRef, OrderStatus from, OrderStatus to, Instant now);
+
+    /** Orders waiting for a payment call, locked; SKIP LOCKED lets another worker take different ones instead of waiting. */
+    @Query(nativeQuery = true, value = """
+            SELECT * FROM booking_order
+            WHERE status IN ('AUTHORIZING', 'CAPTURING', 'CANCELLING') AND next_attempt_at <= :now
+            ORDER BY next_attempt_at LIMIT :limit FOR UPDATE SKIP LOCKED
+            """)
+    List<BookingOrder> findDue(Instant now, int limit);
+
+    @Modifying
+    @Query("UPDATE BookingOrder o SET o.nextAttemptAt = :when WHERE o.orderRef = :orderRef AND o.status = :expected")
+    void retryAt(String orderRef, OrderStatus expected, Instant when);
 }

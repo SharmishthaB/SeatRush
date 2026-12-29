@@ -178,7 +178,7 @@ return 1
 - [x] **Step 3:** `.\mvnw.cmd -B -pl booking-service -am verify` → fails.
 - [x] **Step 4:** Implement. Add `NewTopic` beans for `seat-events` and `seat-events-dlt` in the service that consumes it; inventory keeps its own `seat-events` bean, and both declare 3 partitions.
 - [x] **Step 5:** Same command → passes.
-- [ ] **Step 6:** Ask to commit: `feat: booking-service with order states and dead-letter topic`.
+- [x] **Step 6:** Ask to commit: `feat: booking-service with order states and dead-letter topic`.
 
 ### Task 5: booking-service: payment worker
 
@@ -205,18 +205,18 @@ return 1
 | CANCELLING | CANCELLED or DECLINED | → CANCELLED |
 | any | another failure | `retryAt` with backoff, log a warning |
 
-- [ ] **Step 1:** Write `PaymentClientTest` with a JDK `HttpServer` (no new library): `sendsPostAndReadsStatus`, `conflictIsConflict`, `slowReplyTimesOut` (server waits 5s → fails in under 4.5s).
-- [ ] **Step 2:** Write `PaymentWorkerIT` with `@MockitoBean PaymentClient` and polling set to 1h, calling `runOnce()`:
+- [x] **Step 1:** Write `PaymentClientTest` with a JDK `HttpServer` (no new library): `sendsPostAndReadsStatus`, `conflictIsConflict`, `slowReplyTimesOut` (server waits 5s → fails in under 4.5s).
+- [x] **Step 2:** Write `PaymentWorkerIT` with `@MockitoBean PaymentClient` and polling set to 1h, calling `runOnce()`:
   - One test per row of the table above, checking the state and the outbox row.
   - `lostReplyIsRetried`: authorize throws, then returns AUTHORIZED → `next_attempt_at` is about 1s ahead after the first run; make it due and run again → CONFIRMING, one `ConfirmSeat`.
   - `deadlineDuringRetriesNeverAuthorizesAgain`: first call fails, deadline moves to the past → `authorize` was called once, `cancel` is called.
   - `claimedOrderIsNotTakenTwice`: `claimDue` twice in a row → the second is empty.
   - `expiredLeaseIsPickedUp`: claim, set `next_attempt_at` to the past, claim again → returned.
   - `slowPaymentsRunInParallel`: 20 orders with a 500ms authorize → `runOnce` takes under 5s (one by one would take 10s).
-  - `noTransactionDuringPaymentCall`: the mock records `TransactionSynchronizationManager.isActualTransactionActive()` → false.
-- [ ] **Step 3:** `.\mvnw.cmd -B -pl booking-service -am verify` → fails.
-- [ ] **Step 4:** Implement. The base URL is `seatrush.payment.base-url`, default `http://localhost:8083`. One order's unexpected error must be logged and must not stop the others.
-- [ ] **Step 5:** Same command → passes. Then remove the deadline check, watch its test fail, and restore it.
+  - `noDatabaseConnectionIsHeldDuringPaymentCall`: the mock records Hikari's active connections → 0. (Changed while building: Spring's transaction check is per thread, so it would always say "no" inside a worker thread.)
+- [x] **Step 3:** `.\mvnw.cmd -B -pl booking-service -am verify` → fails.
+- [x] **Step 4:** Implement. The base URL is `seatrush.payment.base-url`, default `http://localhost:8083`. One order's unexpected error must be logged and must not stop the others.
+- [x] **Step 5:** Same command → passes. Then remove the deadline check, watch its test fail, and restore it.
 - [ ] **Step 6:** Ask to commit: `feat: drive payments from a leased worker with compensation`.
 
 ### Task 6: Run the whole saga

@@ -19,7 +19,7 @@ import org.springframework.context.annotation.Import;
 import dev.seatrush.common.events.SeatHeld;
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "seatrush.worker.poll-ms=3600000")
 @Import(TestcontainersConfig.class)
 class BookingApiIT {
 
