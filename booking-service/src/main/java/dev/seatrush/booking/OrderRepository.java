@@ -1,0 +1,28 @@
+package dev.seatrush.booking;
+
+import java.time.Instant;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+
+interface OrderRepository extends JpaRepository<BookingOrder, String> {
+
+    /** A repeated message changes nothing. Not INSERT IGNORE, because that also hides bad data. */
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            INSERT INTO booking_order
+                (order_ref, event_id, seat_id, user_id, status, hold_expires_at, next_attempt_at, created_at)
+            VALUES (:orderRef, :eventId, :seatId, :userId, 'AUTHORIZING', :holdExpiresAt, :now, :now)
+            ON DUPLICATE KEY UPDATE order_ref = order_ref
+            """)
+    void insertIfAbsent(String orderRef, String eventId, String seatId, String userId, Instant holdExpiresAt, Instant now);
+
+    /** Returns 1 if the order was in the expected state, otherwise 0. */
+    @Modifying
+    @Query("""
+            UPDATE BookingOrder o SET o.status = :to, o.attempts = 0, o.nextAttemptAt = :now
+            WHERE o.orderRef = :orderRef AND o.status = :from
+            """)
+    int move(String orderRef, OrderStatus from, OrderStatus to, Instant now);
+}

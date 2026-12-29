@@ -21,3 +21,10 @@ Code I still need to read and be able to explain. Claude adds items after each t
 - [ ] `redis/confirm.lua` and the end of `redis/claim.lua`: why sold seats get an infinite score, and when the user's list may expire.
 - [ ] `SeatCommandListener.java`: how the sealed `switch` handles messages that aren't commands.
 - [ ] `SeatSaleIT.java`: pick two tests and explain the real failure each one imitates.
+
+## M4 Task 4: booking-service orders and replies
+- [ ] `booking-service/.../OrderStatus.java`: draw the state machine from memory, including who triggers each move.
+- [ ] `OrderRepository.move` and `OrderStore.move`: how one `WHERE` clause handles repeated and late messages, and why the command is saved in the same transaction.
+- [ ] `SeatEventListener.java`: why it never calls payment-service.
+- [ ] `BookingController.java`: why another user's order gives 404 instead of 403.
+- [ ] `OrderFlowIT.java`: the three failure tests (unreadable, temporary, lasting).

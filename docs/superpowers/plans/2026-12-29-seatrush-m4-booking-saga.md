@@ -143,7 +143,7 @@ return 1
 - [x] **Step 3:** `.\mvnw.cmd -B -pl inventory-service -am verify` → the new tests fail.
 - [x] **Step 4:** Implement. Add `NewTopic` beans for `seat-commands` and `seat-commands-dlt`.
 - [x] **Step 5:** Same command → passes. Then remove the `ZCOUNT` check, and separately step 1 of `confirm`; watch `claimAfterSaleKeepsUserKey` and `duplicateConfirmAfterRedisLossSendsNothing` fail, and restore both.
-- [ ] **Step 6:** Log the `claim.lua` expiry trap in `learnings.md`. Ask to commit: `feat: sell held seats with a final MySQL guard`.
+- [x] **Step 6:** Log the `claim.lua` expiry trap in `learnings.md`. Ask to commit: `feat: sell held seats with a final MySQL guard`.
 
 ### Task 4: booking-service: orders, replies and API
 
@@ -166,7 +166,7 @@ return 1
 
 `SeatEventListener` (topic `seat-events`, group `booking-service`): `SeatHeld` → `create`; `SeatSold` → CONFIRMING to CAPTURING; `SeatRejected` → CONFIRMING to CANCELLING; a command → `UnreadableMessageException`. If a move returns false, log it at info level and carry on.
 
-- [ ] **Step 1:** Write `OrderFlowIT`, sending real Kafka messages, with `seatrush.kafka.retry-ms=5000`:
+- [x] **Step 1:** Write `OrderFlowIT`, sending real Kafka messages, with `seatrush.kafka.retry-ms=5000`:
   - `heldSeatCreatesOrder`: AUTHORIZING, with `hold_expires_at` from the message.
   - `duplicateHeldKeepsState`: move to CONFIRMING, send `SeatHeld` again → still CONFIRMING, one row.
   - `soldMovesToCapturing` and `rejectedMovesToCancelling`.
@@ -174,10 +174,10 @@ return 1
   - `moveWithCommandWritesOutboxOnce`: the same move twice → true, then false, one outbox row.
   - `unreadableMessageGoesToDltAndNextIsProcessed`: send broken JSON, a `SeatHeld` without `expiresAt`, then a good one, all with the same key → the first two are on `seat-events-dlt` and the third creates an order.
   - `temporaryFailureIsRetriedNotDeadLettered`: `OrderStore` spy throws `DataAccessResourceFailureException` once → the order exists and the DLT has no message for it.
-- [ ] **Step 2:** Write `BookingApiIT`: `ownerSeesOrder`, `otherUsersOrderIs404`, `unknownOrderIs404`, `missingUserHeaderIs400`.
-- [ ] **Step 3:** `.\mvnw.cmd -B -pl booking-service -am verify` → fails.
-- [ ] **Step 4:** Implement. Add `NewTopic` beans for `seat-events` and `seat-events-dlt` in the service that consumes it; inventory keeps its own `seat-events` bean, and both declare 3 partitions.
-- [ ] **Step 5:** Same command → passes.
+- [x] **Step 2:** Write `BookingApiIT`: `ownerSeesOrder`, `otherUsersOrderIs404`, `unknownOrderIs404`, `missingUserHeaderIs400`.
+- [x] **Step 3:** `.\mvnw.cmd -B -pl booking-service -am verify` → fails.
+- [x] **Step 4:** Implement. Add `NewTopic` beans for `seat-events` and `seat-events-dlt` in the service that consumes it; inventory keeps its own `seat-events` bean, and both declare 3 partitions.
+- [x] **Step 5:** Same command → passes.
 - [ ] **Step 6:** Ask to commit: `feat: booking-service with order states and dead-letter topic`.
 
 ### Task 5: booking-service: payment worker

@@ -48,3 +48,7 @@
 - 2026-12-30: **Final guard**: Redis decides quickly, but the sale only counts if `UPDATE seat ... WHERE sold_order_ref IS NULL` changes a row. MySQL locks that row during the update, so only one order can win.
 - 2026-12-30: **Expiry on a shared key** (gotcha): `claim.lua` set a 5-minute expiry on the user's whole seat list with every hold. Once sold seats were on that list, a new hold would have made them expire too, and the 4-seat limit would have reset. Sold seats now have an infinite score, and a list containing one never expires.
 - 2026-12-30: **Redis TTL -1** means the key never expires. Here that marks a sold seat, so `release.lua` refuses to free it.
+- 2026-12-30: **Saga orchestrator**: one service stores the state of the whole purchase and decides the next step. The alternative, choreography, has no central state: each service reacts to the others' events.
+- 2026-12-30: **Conditional update as a state machine**: `UPDATE ... SET status = <new> WHERE status = <old>` checks and moves in one step. 0 rows changed means the message was repeated or late.
+- 2026-12-30: **`INSERT IGNORE`** (gotcha): it also hides other errors, such as text that is too long. `ON DUPLICATE KEY UPDATE order_ref = order_ref` ignores only duplicates.
+- 2026-12-30: **Auto-created topics** (gotcha): by default Kafka creates a missing topic with 1 partition when someone sends to it. Both services declare the topics they share, so it doesn't matter which starts first.
