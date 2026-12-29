@@ -35,3 +35,6 @@
 - 2026-12-24: **Collation** (gotcha): MySQL's rule for comparing text. The default ignores case and accents; `utf8mb4_0900_bin` compares exactly.
 - 2026-12-24: **Self-invocation** (gotcha): calling an `@Transactional` method from the same class skips Spring's proxy, so no transaction starts. Use `TransactionTemplate` or a separate bean.
 - 2026-12-24: **Docker port binding**: `"6379:6379"` listens on every network address of the machine; `"127.0.0.1:6379:6379"` only on the machine itself.
+- 2026-12-29: **Authorize vs capture**: authorizing a card reserves the money; capturing takes it. An authorization can be cancelled before capture, so nothing needs refunding.
+- 2026-12-29: **Saga pivot**: the step after which a saga stops undoing and only retries forward. In M4 it is marking the seat SOLD.
+- 2026-12-29: **Head-of-line blocking**: one slow message delays everything behind it in the same Kafka partition. Keep consumers fast and move slow calls to a worker.

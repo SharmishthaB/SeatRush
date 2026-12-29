@@ -20,6 +20,11 @@
 - [017: Two Kafka listeners](decisions/017-two-kafka-listeners.md): `localhost:9092` for the host, `kafka:19092` for containers.
 - [018: Free a hold only when the save never started](decisions/018-release-hold-only-when-save-never-started.md): when unsure, let the TTL free the seat; replaces part of 013.
 - [019: Event type as a Kafka header](decisions/019-event-type-as-kafka-header.md): lets consumers tell events with identical fields apart.
+- [020: Authorize, sell the seat, then capture](decisions/020-authorize-sell-seat-then-capture.md): a buyer who loses the seat is never charged, so no refunds.
+- [021: HTTP to payment, Kafka to inventory](decisions/021-http-to-payment-kafka-to-inventory.md): the consumer only saves the order; a worker makes payment calls in parallel.
+- [022: Shared outbox code](decisions/022-shared-outbox-code-in-common.md): one copy in `common`; each service keeps its own table.
+- [023: Failed captures stay in the orders table](decisions/023-park-failed-captures-in-the-orders-table.md): replaces the dead-letter part of 020.
+- [024: No processed-events table](decisions/024-no-processed-events-table.md): order state already ignores repeated and late messages.
 
 ## Bugs
 - [001: JAVA_HOME points to deleted JDK](bugs/001-java-home-points-to-deleted-jdk.md): Maven Wrapper couldn't find Java; fixed system variable.
@@ -39,5 +44,6 @@
 - [015: Outbox backlog drained slowly](bugs/015-outbox-backlog-sent-100-per-second.md): one batch per second; now repeats while batches are full.
 
 ## Other
+- [review-todo.md](review-todo.md): code the owner still has to review.
 - [learnings.md](learnings.md)
 - [sessions.md](sessions.md)

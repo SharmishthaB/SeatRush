@@ -142,3 +142,23 @@ Say: "Read CLAUDE.md, docs/devlog/sessions.md and the M3 plan, then start Task 4
 
 ### How to resume in a new session
 Say: "Read CLAUDE.md, docs/devlog/sessions.md and the spec, then plan M4 with the teaching approach."
+
+## 2026-12-24 (later): M3 pushed and merged
+
+### Built
+- Pushed `m3-inventory`, opened pull request #1, and the user merged it to `main` (`98d1eb2`, merge commit, history kept).
+- CI passed on the branch in 3m3s: 40 tests, plus the first run on GitHub of the "Smoke test the Compose stack" step. This closes the "not pushed" and "never run on GitHub" notes in the entry above.
+
+### Half-done
+- Nothing in progress. The next M3 follow-ups are only the small items listed in the entry above.
+
+### Open bugs / gotchas
+- No known open bugs. The other gotchas in the entry above still apply.
+- The four older `docs:` commits are now in `main`; leave them, because renaming would rewrite pushed history.
+- Local branch `m3-inventory` is fully merged and can be deleted.
+
+### Next step
+- Write the M4 plan (booking saga, mock payment, compensation, dead-letter topic) on a new branch. Consumers must deduplicate and read the `eventType` header. Ask the user before new choices.
+
+### How to resume in a new session
+Say: "Read CLAUDE.md, docs/devlog/sessions.md and the spec, then plan M4 with the teaching approach."

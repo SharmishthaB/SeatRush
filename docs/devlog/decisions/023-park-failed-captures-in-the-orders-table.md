@@ -1,0 +1,11 @@
+# 023: Park failed captures in the orders table
+- Date: 2026-12-29
+- Status: Accepted (not built yet; M4; replaces the dead-letter part of 020)
+- Context: 020 said a capture that keeps failing goes to the dead-letter topic. But capture is an HTTP call made by a worker (021), so there is no Kafka message to move.
+- Options considered:
+  - Order state CAPTURE_FAILED. Pro: one place to look, next to the order. Con: a person must query the table, because nothing alerts them yet.
+  - Create a message just to send it to a dead-letter topic. Pro: all failures are in Kafka. Con: extra code, and the same fact stored twice.
+- Decision: CAPTURE_FAILED state (approved by the user with the M4 design).
+- Why (trade-offs): the table already holds the saga's state, so it is the simplest honest record.
+- Consequences: the seat stays SOLD. Dead-letter topics are only for Kafka messages that can't be processed.
+- Interview angle: "A dead-letter topic is for messages. A failed HTTP step belongs in the saga's own state, where I can query it."

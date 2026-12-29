@@ -53,3 +53,17 @@
 - **Q: Why a new Flyway migration instead of editing V1?** A: Flyway stores a checksum of every migration it has run. Editing V1 would fail validation on any database that already ran it, so changes always go in a new version.
 - **Q: Your relay now loops. Can it loop forever?** A: It continues only while every row of a full batch was sent, so any failure ends it. It could run for a long time if new rows arrived faster than it sends them, but each batch is a separate transaction, so its locks are still released.
 - **Q: Why did you delete a test?** A: It tested a function that existed only in the test file, so no change to real behaviour could make it fail. M4's real `switch` over the sealed interface gives the same compile-time check.
+
+## M4 design: payment order (decision 020, not built yet)
+- **Q: The seat is sold but the capture fails. Now what?** A: The seat stays sold and I retry the capture with the same idempotency key. If it keeps failing, it goes to the dead-letter topic for a person to handle. The risk is an unpaid sold seat, which I prefer to a charged buyer with no seat.
+- **Q: The authorize call times out. Did it work?** A: Unknown, so I retry with the same idempotency key, which can't authorize twice. If the hold expires first, I cancel the payment, and the cancel also blocks an authorization that arrives later.
+- **Q: Why not just charge and refund?** A: It's one step fewer, but it takes money from people who lost the seat, and refunds are slow and can fail. The cost of my choice is an extra state and no support for payment methods that can't authorize separately.
+
+## M4 design: service communication (decision 021, not built yet)
+- **Q: Why not add partitions instead of a worker?** A: The key is eventId, so one concert always uses one partition however many there are. Keying by order would spread the load, but then messages about the same seat could arrive out of order.
+- **Q: inventory-service is down when an order needs its seat sold. What happens?** A: The command waits in Kafka and the order stays in CONFIRMING. When inventory is back, it checks whether the order still holds the seat. If not, it rejects, and booking cancels the authorization.
+- **Q: What if payment-service is down instead?** A: The worker retries with a growing delay until the hold deadline. After that it stops trying to authorize and cancels the payment, so the buyer isn't charged.
+
+## M4 design: corrections (decisions 022-024, not built yet)
+- **Q: Earlier you planned a processed-events table. Why did you drop it?** A: Each message is tied to one order and one expected state, so a conditional update already ignores repeats and late messages. A consumer without its own state, such as an email sender, would still need the table.
+- **Q: Where does a failed capture go?** A: To the order state CAPTURE_FAILED, not the dead-letter topic as I first wrote. Capture is an HTTP call, so there is no message to move.

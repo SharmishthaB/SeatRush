@@ -1,0 +1,11 @@
+# 024: Deduplicate with order state, not a processed-events table
+- Date: 2026-12-29
+- Status: Accepted (not built yet; M4; changes the original spec)
+- Context: Kafka can deliver a message twice, so consumers must ignore repeats. The spec planned a `processed_events` table.
+- Options considered:
+  - Primary key + conditional updates (`WHERE status = <old>`). Pro: no extra table, and it also ignores late messages. Con: works only because every message is tied to one order and one state.
+  - `processed_events` table. Pro: works for any message. Con: one more write per message, a table that needs cleanup, and it doesn't stop late or out-of-order messages.
+- Decision: primary key + conditional updates (approved by the user with the M4 design).
+- Why (trade-offs): the state check is needed anyway, and it already covers duplicates.
+- Consequences: a future consumer without its own state (for example one sending emails) would need a processed-events table.
+- Interview angle: "My state machine makes consumers idempotent. A repeated message asks for a move from a state the order has already left, so it changes 0 rows."
