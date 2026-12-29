@@ -306,4 +306,29 @@ class PaymentWorkerIT {
                     .hasSize(20);
         });
     }
+
+    /** The payment worker and the outbox relay are both scheduled jobs; a slow payment must not stop the relay (bug 018). */
+    @Test
+    void oneSlowScheduledJobDoesNotBlockAnother() throws Exception {
+        var slowStarted = new CountDownLatch(1);
+        var otherRan = new CountDownLatch(1);
+        var finish = new CountDownLatch(1);
+        var slow = scheduler.scheduleWithFixedDelay(() -> {
+            slowStarted.countDown();
+            try {
+                finish.await(20, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, Duration.ofHours(1));
+        assertThat(slowStarted.await(5, TimeUnit.SECONDS)).isTrue();
+        var other = scheduler.scheduleWithFixedDelay(otherRan::countDown, Duration.ofHours(1));
+        try {
+            assertThat(otherRan.await(5, TimeUnit.SECONDS)).as("second job ran while the first was busy").isTrue();
+        } finally {
+            finish.countDown();
+            slow.cancel(true);
+            other.cancel(true);
+        }
+    }
 }

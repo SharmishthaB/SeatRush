@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaAdmin.NewTopics;
 import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 import dev.seatrush.common.messaging.Topics;
 
@@ -30,6 +31,14 @@ public class BookingApplication {
 
     private static NewTopic topic(String name) {
         return TopicBuilder.name(name).partitions(3).replicas(1).build();
+    }
+
+    /** One thread each for the payment worker and the outbox relay. By default they share one, so a slow payment delays the relay (bug 018). */
+    @Bean
+    ThreadPoolTaskScheduler taskScheduler() {
+        var scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(2);
+        return scheduler;
     }
 
     public static void main(String[] args) {

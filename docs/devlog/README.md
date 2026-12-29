@@ -44,6 +44,7 @@
 - [015: Outbox backlog drained slowly](bugs/015-outbox-backlog-sent-100-per-second.md): one batch per second; now repeats while batches are full.
 - [016: Declined order looked double-held](bugs/016-declined-order-looked-like-a-double-hold.md): the release updated Redis but not the MySQL hold row.
 - [017: Second payment worker got no orders](bugs/017-second-payment-worker-got-no-orders.md): sorting before LIMIT locked every due order; now one status per query, on the index.
+- [018: Slow payments blocked the outbox relay](bugs/018-slow-payments-blocked-the-outbox-relay.md): two scheduled jobs shared one thread; now two threads.
 
 ## Other
 - [review-todo.md](review-todo.md): code the owner still has to review.
