@@ -55,3 +55,5 @@
 - 2026-12-30: **Lease**: a claim that runs out by itself. The worker moves `next_attempt_at` 10s ahead, so nobody else takes the order. If the worker dies, nobody has to clean up.
 - 2026-12-30: **Exponential backoff**: wait twice as long after each failure (1s, 2s, 4s ... up to 30s), so a struggling service gets room to recover.
 - 2026-12-30: **Transactions belong to a thread** (gotcha): Spring ties a transaction to the current thread, so asking "is a transaction active?" inside a worker thread always says no. The test counts database connections in use instead.
+- 2026-12-30: **End-to-end test**: runs the real services together. It checks what tests of single services can't: addresses, topic names, start order and message formats.
+- 2026-12-30: **Git Bash changes paths** (gotcha): on Windows it rewrites arguments like `/opt/kafka/...` into Windows paths, which breaks `docker compose exec`. Put `MSYS_NO_PATHCONV=1` before the command.

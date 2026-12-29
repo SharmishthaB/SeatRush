@@ -44,9 +44,45 @@ sequenceDiagram
 ### Known bottleneck
 Buyers of the same seat (or the same user) wait on a row lock while holding a DB connection (pool of 20). The inventory-service below moves that contention to Redis. Measurements: `docs/metrics.md`.
 
-## inventory-service (Approach B, step 1)
+## Approach B: the booking saga
 
-Redis decides who gets the seat. MySQL records the winners, and Kafka announces them. It has its own database, `seatrush_inventory` (database-per-service).
+Three services turn a held seat into a sale. booking-service is the orchestrator: it stores each order's state and decides the next step.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant I as inventory-service
+    participant K as Kafka
+    participant B as booking-service
+    participant P as payment-service (mock)
+    C->>I: POST hold
+    I->>K: SeatHeld (outbox)
+    K->>B: save order: AUTHORIZING
+    B->>P: authorize (HTTP, from a worker)
+    alt declined
+        B->>K: ReleaseSeat
+        K->>I: free the seat
+    else authorized
+        B->>K: ConfirmSeat (outbox): CONFIRMING
+        K->>I: still held by this order?
+        alt yes: seat SOLD (the pivot)
+            I->>K: SeatSold
+            K->>B: CAPTURING
+            B->>P: capture: CONFIRMED
+        else no
+            I->>K: SeatRejected
+            K->>B: CANCELLING
+            B->>P: cancel: CANCELLED
+        end
+    end
+    C->>B: GET /api/bookings/{orderRef}
+```
+
+Before the seat is sold, a failure is undone. After it, the only step left is taking the money, which is retried and never undone (decision 020). If it keeps failing, the order is parked as CAPTURE_FAILED (decision 023).
+
+## inventory-service
+
+Redis decides who holds a seat. MySQL makes the final decision on a sale, and Kafka announces both. It has its own database, `seatrush_inventory` (database-per-service).
 
 ```mermaid
 flowchart LR
@@ -63,15 +99,44 @@ flowchart LR
 - **HoldService**: idempotency lookup → Redis claim → save. It frees the seat only if the save certainly didn't happen; otherwise the 5-minute TTL does (decisions 013, 018).
 - **RedisInventory**: runs `claim.lua` / `release.lua`. One script checks the seat, checks the 4-seat limit and sets the hold, so nothing can run in between.
 - **HoldStore**: writes the hold and its outbox row in one MySQL transaction.
-- **OutboxRelay**: sends unsent rows to Kafka, at-least-once (decision 015). Repeats while batches are full, and puts the event type in an `eventType` header (decision 019). Uses READ COMMITTED and one 2s deadline per batch, so a slow Kafka doesn't block new holds (bug 010).
+- **SeatCommandListener / SeatSaleService**: on `ConfirmSeat`, checks for a repeat in MySQL, runs `confirm.lua` (removes the hold's expiry), then sells the seat with a conditional update. That update is the final guard: it works only if nobody has bought the seat. On `ReleaseSeat`, frees the hold.
+- **OutboxRelay** (in `common`, shared with booking-service, decision 022): sends unsent rows to Kafka, at-least-once (decision 015). Repeats while batches are full, and puts the event type in an `eventType` header (decision 019). Uses READ COMMITTED and one 2s deadline per batch, so a slow Kafka doesn't block new holds (bug 010).
 
 ### Data
 | Store | Key or table | Purpose |
 |---|---|---|
 | Redis | `seats:{eventId}` | set of seats that exist |
-| Redis | `hold:{eventId}:{seatId}` | who holds the seat; expires after 5 minutes |
-| Redis | `user:{eventId}:{userId}` | the user's live holds, for the limit |
-| MySQL | `seat`, `hold`, `outbox` | seats, durable holds, events waiting for Kafka |
+| Redis | `hold:{eventId}:{seatId}` | who holds the seat; expires after 5 minutes, or never once sold |
+| Redis | `user:{eventId}:{userId}` | the user's live holds and sold seats, for the limit |
+| MySQL | `seat`, `hold`, `outbox` | seats and who bought them (`sold_order_ref`), durable holds, events waiting for Kafka |
+
+## booking-service
+
+Port 8082, database `seatrush_booking`.
+
+- **SeatEventListener**: creates orders and applies replies. It makes no HTTP calls, because one slow call would hold up the whole concert's messages (decision 021).
+- **OrderStore**: every status change is `UPDATE ... WHERE status = <expected>`, so repeated and late messages do nothing (decision 024). A change and its command are saved in one transaction.
+- **PaymentWorker**: takes due orders with a 10s lease, commits, then calls payment-service in parallel. Failed calls are retried after 1s, doubling up to 30s.
+- **BookingController**: `GET /api/bookings/{orderRef}` for the buyer.
+
+| Table | Purpose |
+|---|---|
+| `booking_order` | one row per order: its status, hold deadline, and when to try next |
+| `outbox` | commands waiting for Kafka |
+
+## payment-service
+
+Port 8083. A mock card gateway with authorize, capture and cancel. The order number is the idempotency key. Payments are kept in memory. Delay and decline rate can be set.
+
+## Kafka topics
+
+| Topic | From, to | Messages |
+|---|---|---|
+| `seat-events` | inventory to booking | `SeatHeld`, `SeatSold`, `SeatRejected` |
+| `seat-commands` | booking to inventory | `ConfirmSeat`, `ReleaseSeat` |
+| `seat-events-dlt`, `seat-commands-dlt` | dead-letter topics | messages that still failed after about 60s of retries, or that can't be read |
+
+All use `eventId` as the key, so one concert's messages stay in order.
 
 ## Planned (not built)
-Waiting room → (Redis claim, built) → Kafka saga (booking, payment) → MySQL conditional update as final guard. See `docs/superpowers/specs/2026-11-24-seatrush-design.md`.
+Waiting room and rate limiter (M5); reconciler, chaos tests and dashboards (M6). See `docs/superpowers/specs/2026-11-24-seatrush-design.md`.

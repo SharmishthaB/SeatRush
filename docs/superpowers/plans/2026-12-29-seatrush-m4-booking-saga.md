@@ -217,7 +217,7 @@ return 1
 - [x] **Step 3:** `.\mvnw.cmd -B -pl booking-service -am verify` → fails.
 - [x] **Step 4:** Implement. The base URL is `seatrush.payment.base-url`, default `http://localhost:8083`. One order's unexpected error must be logged and must not stop the others.
 - [x] **Step 5:** Same command → passes. Then remove the deadline check, watch its test fail, and restore it.
-- [ ] **Step 6:** Ask to commit: `feat: drive payments from a leased worker with compensation`.
+- [x] **Step 6:** Ask to commit: `feat: drive payments from a leased worker with compensation`.
 
 ### Task 6: Run the whole saga
 
@@ -225,19 +225,19 @@ return 1
 
 **Files:** create `docker/mysql-init/02-booking.sh`, `scripts/saga-smoke.sh` (LF, executable: `git update-index --chmod=+x`, bug 002); modify `docker-compose.yml`, `.github/workflows/ci.yml`, `README.md`, `docs/architecture.md`, `docs/known-limitations.md`, `docs/interview/resume-bullets.md`, `CLAUDE.md` (modules and M4 status).
 
-- [ ] **Step 1:** Write `scripts/saga-smoke.sh` (bash and curl only; exits non-zero on the first failure; waits up to 60s per state):
+- [x] **Step 1:** Write `scripts/saga-smoke.sh` (bash and curl only; exits non-zero on the first failure; waits up to 60s per state):
   1. Seed 2 seats, hold the first → the booking becomes CONFIRMED and stats show `sold` = 1.
   2. Recreate payment-service with `PAYMENT_DECLINE_RATE=1`, hold the second seat → DECLINED.
   3. Another user holds the second seat within 10s → 200.
   4. Restore payment-service with decline rate 0, even if a check failed.
-- [ ] **Step 2:** Add both services to Compose with ports on 127.0.0.1. payment-service maps `${PAYMENT_DECLINE_RATE:-0}`. booking-service depends on healthy MySQL and Kafka, and uses `SEATRUSH_PAYMENT_BASE_URL: http://payment-service:8083`.
-- [ ] **Step 3:** `02-booking.sh` creates `seatrush_booking` the way `01-inventory.sh` does. On an existing volume, init scripts don't run, so run it once by hand. This keeps local data; `docker compose down -v` isn't needed:
+- [x] **Step 2:** Add both services to Compose with ports on 127.0.0.1. payment-service maps `${PAYMENT_DECLINE_RATE:-0}`. booking-service depends on healthy MySQL and Kafka, and uses `SEATRUSH_PAYMENT_BASE_URL: http://payment-service:8083`.
+- [x] **Step 3:** `02-booking.sh` creates `seatrush_booking` the way `01-inventory.sh` does. On an existing volume, init scripts don't run, so run it once by hand. This keeps local data; `docker compose down -v` isn't needed:
   `docker compose exec mysql bash /docker-entrypoint-initdb.d/02-booking.sh`
-- [ ] **Step 4:** `.\mvnw.cmd verify`, then `docker compose up -d --build --wait`, then `bash scripts/saga-smoke.sh` → exit 0.
-- [ ] **Step 5:** Crash check, by hand: hold a seat, `docker compose kill booking-service` right after, start it again → the order still reaches a final state. Record what happened.
-- [ ] **Step 6:** Mixed check: `PAYMENT_DECLINE_RATE=0.3`, hold 100 seats for 100 users, wait until no order is in progress → the number of CONFIRMED orders equals the `sold` count, and there are 0 CAPTURE_FAILED. Record the result, with machine details, in `docs/metrics.md`. This is a correctness check, not a speed test.
-- [ ] **Step 7:** CI: build both new images, and run `scripts/saga-smoke.sh` after the current smoke test.
-- [ ] **Step 8:** Update the docs listed above. Known limitations: in-memory payments, CONFIRMING has no timeout, nobody is alerted about DLT messages or CAPTURE_FAILED, a losing order can use up a user's limit after Redis data loss, and repeating a hold request shows EXPIRED after a sale. Mark decisions 020-024 as built.
+- [x] **Step 4:** `.\mvnw.cmd verify`, then `docker compose up -d --build --wait`, then `bash scripts/saga-smoke.sh` → exit 0.
+- [x] **Step 5:** Crash check, by hand: hold a seat, `docker compose kill booking-service` right after, start it again → the order still reaches a final state. Record what happened.
+- [x] **Step 6:** Mixed check: `PAYMENT_DECLINE_RATE=0.3`, hold 100 seats for 100 users, wait until no order is in progress → the number of CONFIRMED orders equals the `sold` count, and there are 0 CAPTURE_FAILED. Record the result, with machine details, in `docs/metrics.md`. This is a correctness check, not a speed test.
+- [x] **Step 7:** CI: build both new images, and run `scripts/saga-smoke.sh` after the current smoke test.
+- [x] **Step 8:** Update the docs listed above. Known limitations: in-memory payments, CONFIRMING has no timeout, nobody is alerted about DLT messages or CAPTURE_FAILED, a losing order can use up a user's limit after Redis data loss, and repeating a hold request shows EXPIRED after a sale. Mark decisions 020-024 as built.
 - [ ] **Step 9:** Ask to commit: `ci: run the booking saga end to end`. Pushing is a separate question.
 
 ### Final review

@@ -1,6 +1,6 @@
 # 021: booking-service uses HTTP to payment and Kafka to inventory
 - Date: 2026-12-29
-- Status: Accepted (not built yet; M4)
+- Status: Accepted (built in M4)
 - Context: booking-service orchestrates the saga and must reach payment-service and inventory-service. All events of one concert share one Kafka partition (key = eventId), so slow work inside a consumer delays every later message of that concert.
 - Options considered:
   - Kafka for everything. Pro: any service can be down and catch up later. Con: most code (payment would need a database, an outbox and a consumer), and unlike most real payment APIs.

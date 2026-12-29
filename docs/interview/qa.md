@@ -92,3 +92,8 @@
 - **Q: Two workers call authorize for the same order. Is the buyer charged twice?** A: No. The lease makes it unlikely, because it lasts 10s and a call takes at most about 4s. If it still happens, payment-service returns the stored result for that order number, and only one worker's conditional update moves the order.
 - **Q: The hold runs out while you wait for an authorization. What happens?** A: If the answer is yes, I still ask inventory to sell the seat, and it refuses because the hold is gone, so I cancel. If there was no answer, the next try sees the deadline has passed and cancels instead of authorizing again.
 - **Q: Capture gives up after 10 tries, but cancel never does. Why?** A: A failed capture means someone has a seat they haven't paid for, so a person should look at it. A failed cancel only means reserved money hasn't been freed yet, and repeating it is harmless.
+
+## M4 Task 6: the whole saga
+- **Q: You kill booking-service in the middle of an order. What is lost?** A: Nothing. The order's state is in MySQL and unread messages wait in Kafka. I tested two moments: before the order was saved, and while it waited for inventory. Both orders finished after a restart. I tested each once by hand; automated chaos tests are planned for M6.
+- **Q: How do you know money and seats agree?** A: I ran 100 orders with about 30% declines, then compared the two databases: 71 confirmed orders, 71 sold seats, and no order whose status disagreed with the seat's owner.
+- **Q: How would you scale the saga?** A: Orders are claimed with SKIP LOCKED, so I can add booking-service instances. The limit is one partition per concert, so one very large sale is handled by one consumer. That consumer only does short database writes. I haven't measured its maximum.

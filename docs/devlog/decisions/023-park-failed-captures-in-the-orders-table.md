@@ -1,6 +1,6 @@
 # 023: Park failed captures in the orders table
 - Date: 2026-12-29
-- Status: Accepted (not built yet; M4; replaces the dead-letter part of 020)
+- Status: Accepted (built in M4; replaces the dead-letter part of 020)
 - Context: 020 said a capture that keeps failing goes to the dead-letter topic. But capture is an HTTP call made by a worker (021), so there is no Kafka message to move.
 - Options considered:
   - Order state CAPTURE_FAILED. Pro: one place to look, next to the order. Con: a person must query the table, because nothing alerts them yet.

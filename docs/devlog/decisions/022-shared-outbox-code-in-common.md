@@ -1,6 +1,6 @@
 # 022: Share the outbox code through `common`
 - Date: 2026-12-29
-- Status: Accepted (not built yet; M4)
+- Status: Accepted (built in M4)
 - Context: booking-service needs the same outbox (entity, repository, relay) that inventory-service has.
 - Options considered:
   - Move it to `common`, with the topic as a setting. Pro: one copy of code that already had two bugs fixed (010, 015). Con: both services depend on the same code, and `common` now needs Spring.

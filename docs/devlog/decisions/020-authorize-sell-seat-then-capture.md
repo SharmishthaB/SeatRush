@@ -1,6 +1,6 @@
 # 020: Authorize the payment, mark the seat sold, then capture
 - Date: 2026-12-29
-- Status: Accepted (not built yet; M4). The dead-letter part is replaced by 023
+- Status: Accepted (built in M4). The dead-letter part is replaced by 023
 - Context: a hold lasts 5 minutes. A payment can finish after that, when another buyer may already hold the seat. The spec only says to release the seat on failure or timeout.
 - Options considered:
   - A. Charge, then refund if late. Pro: simple; the seat frees on time. Con: takes money from buyers who can't win.

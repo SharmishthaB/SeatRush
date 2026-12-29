@@ -36,3 +36,9 @@ Code I still need to read and be able to explain. Claude adds items after each t
 - [ ] `PaymentWorker.handle`: why a payment failure and any other error are treated differently.
 - [ ] `PaymentClient.java`: how the timeouts relate to the 10s lease.
 - [ ] `PaymentWorkerIT.deadlineDuringRetriesNeverAuthorizesAgain`: tell this story in your own words.
+
+## M4 Task 6: the whole saga
+- [ ] `scripts/saga-smoke.sh`: what each of the two parts proves, and why it uses a new concert every run.
+- [ ] `docker-compose.yml`: why booking-service doesn't wait for payment-service.
+- [ ] `docs/architecture.md`: draw the saga diagram from memory.
+- [ ] `docs/known-limitations.md`, section "Booking saga (M4)": be ready to explain each gap before an interviewer finds it.
