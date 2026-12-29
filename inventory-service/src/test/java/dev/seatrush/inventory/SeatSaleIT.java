@@ -168,4 +168,14 @@ class SeatSaleIT {
 
         waitUntil(() -> api.hold(eventId, seatId, "bob", eventId + "-k2").statusCode() == 200);
     }
+
+    /** Alice's hold row used to stay active until its 5 minutes were over, which looked like a double hold (bug 016). */
+    @Test
+    void releasedHoldIsNoLongerActive() throws Exception {
+        sendToKafka(new ReleaseSeat(eventId, seatId, orderRef, "alice", Instant.now()));
+        waitUntil(() -> api.hold(eventId, seatId, "bob", eventId + "-k2").statusCode() == 200);
+
+        assertThat(api.stats(eventId).get("doubleHeld").asInt()).isZero();
+        assertThat(api.body(api.hold(eventId, seatId, "alice", eventId + "-k1")).get("status").asString()).isEqualTo("EXPIRED");
+    }
 }

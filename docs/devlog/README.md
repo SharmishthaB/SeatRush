@@ -42,6 +42,7 @@
 - [013: Baseline 500 on long input](bugs/013-baseline-500-on-long-input.md): now 400, checked in the controller.
 - [014: IDs ignored upper and lower case](bugs/014-ids-ignored-upper-and-lower-case.md): MySQL's default comparison; now binary.
 - [015: Outbox backlog drained slowly](bugs/015-outbox-backlog-sent-100-per-second.md): one batch per second; now repeats while batches are full.
+- [016: Declined order looked double-held](bugs/016-declined-order-looked-like-a-double-hold.md): the release updated Redis but not the MySQL hold row.
 
 ## Other
 - [review-todo.md](review-todo.md): code the owner still has to review.

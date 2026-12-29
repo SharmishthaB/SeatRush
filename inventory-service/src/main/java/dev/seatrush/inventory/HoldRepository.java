@@ -1,15 +1,24 @@
 package dev.seatrush.inventory;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Transactional;
 
 interface HoldRepository extends JpaRepository<Hold, String> {
 
     Optional<Hold> findByIdempotencyKey(String idempotencyKey);
 
     long countByEventId(String eventId);
+
+    /** Ends a released hold early. Repeating it changes nothing. */
+    @Transactional
+    @Modifying
+    @Query("UPDATE Hold h SET h.expiresAt = :now WHERE h.orderRef = :orderRef AND h.expiresAt > :now")
+    void expire(String orderRef, Instant now);
 
     /** Seats with more than one unexpired hold row. Must always be 0; this is the double-hold detector. */
     @Query(nativeQuery = true, value = """
