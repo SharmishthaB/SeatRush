@@ -84,3 +84,19 @@ Not a speed test. It checks that payments and seats agree when some payments are
 Messages in Kafka after all of the day's checks (105 orders): 180 on `seat-events`, 105 on `seat-commands`, 0 on both dead-letter topics, and 0 unsent outbox rows.
 
 **Crash check, same day:** `docker compose kill booking-service` right after a hold (before the order was saved), and again with an order in CONFIRMING. After a restart both orders became CONFIRMED. One run each.
+
+## M4 audit: rows locked by one payment worker (bug 017)
+
+Not a speed test. It counts the rows one worker's claim locks, and what a second worker gets meanwhile.
+
+- **Date:** 2026-12-30
+- **Command:** a one-off bash script (not in the repository): run the claim query (limit 50, READ COMMITTED) in an open transaction, count rows in `performance_schema.data_locks`, then run the same query from a second connection.
+- **Machine:** same laptop, Docker version and VM as the M2 section. A throwaway `mysql:8.4` container with the booking schema.
+
+| Query | Orders in table / due | Order rows locked | Second worker got |
+|---|---|---|---|
+| Three statuses (before) | 5,000 / 300 | 300 | 0 |
+| Three statuses (before) | 5,000 / 5,000 | 5,000 | 0 |
+| One status, without `FORCE INDEX` | 10,000 / 10,000 | 50 | 50 |
+
+One run each. `FORCE INDEX` was added afterwards because the 60-order integration test still failed without it.

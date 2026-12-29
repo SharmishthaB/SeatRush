@@ -20,6 +20,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.zaxxer.hikari.HikariDataSource;
@@ -34,7 +37,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
@@ -54,6 +61,8 @@ class PaymentWorkerIT {
     @Autowired OrderRepository orders;
     @Autowired JdbcTemplate jdbc;
     @Autowired HikariDataSource pool;
+    @Autowired PlatformTransactionManager transactionManager;
+    @Autowired TaskScheduler scheduler;
     @MockitoBean PaymentClient payments;
     private final String orderRef = UUID.randomUUID().toString();
 
@@ -277,5 +286,24 @@ class PaymentWorkerIT {
         });
         worker.runOnce();
         assertThat(inUse).hasValue(0);
+    }
+
+    /** The first worker's transaction is still open, so its rows are locked. It must not lock more than it took (bug 017). */
+    @Test
+    void secondWorkerTakesTheRemainingOrders() {
+        for (int i = 0; i < 60; i++) {
+            String ref = UUID.randomUUID().toString();
+            createOrder(ref, Duration.ofMinutes(5));
+            if (i % 2 == 0) store.move(ref, AUTHORIZING, CAPTURING);
+        }
+        makeDue();
+        var transaction = new TransactionTemplate(transactionManager);
+        transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+
+        transaction.executeWithoutResult(status -> {
+            assertThat(store.claimDue(40)).hasSize(40);
+            assertThat(CompletableFuture.supplyAsync(() -> store.claimDue(40)).orTimeout(10, TimeUnit.SECONDS).join())
+                    .hasSize(20);
+        });
     }
 }

@@ -2,6 +2,7 @@ package dev.seatrush.booking;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.stereotype.Repository;
@@ -54,7 +55,11 @@ class OrderStore {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public List<BookingOrder> claimDue(int limit) {
         Instant now = Instant.now();
-        List<BookingOrder> due = orders.findDue(now, limit);
+        List<BookingOrder> due = new ArrayList<>();
+        // Sold but unpaid seats first, then buyers whose hold is running out.
+        for (OrderStatus status : List.of(OrderStatus.CAPTURING, OrderStatus.AUTHORIZING, OrderStatus.CANCELLING)) {
+            due.addAll(orders.findDue(status.name(), now, limit - due.size()));
+        }
         due.forEach(order -> order.lease(now.plus(LEASE))); // saved on commit
         return due;
     }

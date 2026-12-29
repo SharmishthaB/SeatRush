@@ -27,13 +27,17 @@ interface OrderRepository extends JpaRepository<BookingOrder, String> {
             """)
     int move(String orderRef, OrderStatus from, OrderStatus to, Instant now);
 
-    /** Orders waiting for a payment call, locked; SKIP LOCKED lets another worker take different ones instead of waiting. */
+    /**
+     * Orders waiting for a payment call, locked; SKIP LOCKED lets another worker take different ones instead of waiting.
+     * MySQL locks every row it reads, so it must read only the rows we take (bug 017). That needs one status per query
+     * and the index, which is already sorted; FORCE INDEX because MySQL otherwise scans and sorts a small table.
+     */
     @Query(nativeQuery = true, value = """
-            SELECT * FROM booking_order
-            WHERE status IN ('AUTHORIZING', 'CAPTURING', 'CANCELLING') AND next_attempt_at <= :now
+            SELECT * FROM booking_order FORCE INDEX (idx_order_due)
+            WHERE status = :status AND next_attempt_at <= :now
             ORDER BY next_attempt_at LIMIT :limit FOR UPDATE SKIP LOCKED
             """)
-    List<BookingOrder> findDue(Instant now, int limit);
+    List<BookingOrder> findDue(String status, Instant now, int limit);
 
     @Modifying
     @Query("UPDATE BookingOrder o SET o.nextAttemptAt = :when WHERE o.orderRef = :orderRef AND o.status = :expected")
