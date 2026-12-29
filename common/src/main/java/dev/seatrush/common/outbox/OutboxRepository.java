@@ -1,4 +1,4 @@
-package dev.seatrush.inventory;
+package dev.seatrush.common.outbox;
 
 import java.util.List;
 

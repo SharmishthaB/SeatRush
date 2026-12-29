@@ -71,7 +71,7 @@
 - [x] **Step 4:** `.\mvnw.cmd -B -pl payment-service -am verify` → fails, classes missing.
 - [x] **Step 5:** Implement. `Payments` keeps a `ConcurrentHashMap<String, PaymentStatus>` and changes it only inside `compute(...)`, which is atomic per key. The controller waits `latency-ms` after the change. Mark the map: `// shortcut: payments are lost on restart, use a database if the mock must survive one`.
 - [x] **Step 6:** Same command → passes. Report the counts.
-- [ ] **Step 7:** Ask to commit: `feat: mock payment-service with authorize, capture and cancel`.
+- [x] **Step 7:** Ask to commit: `feat: mock payment-service with authorize, capture and cancel`.
 
 ### Task 2: Shared messages, outbox and error handling in `common`
 
@@ -91,11 +91,11 @@
 
 Each service's application class uses `scanBasePackages`, `@EntityScan` and `@EnableJpaRepositories` with its own package and `dev.seatrush.common`. Both `application.yml` files set `spring.kafka.consumer.auto-offset-reset: earliest`, so a new consumer doesn't skip waiting messages.
 
-- [ ] **Step 1:** Write `SeatEventReaderTest`: `readsEveryType` (round trip of all 5 records), `missingTypeIsUnreadable`, `unknownTypeIsUnreadable`, `badJsonIsUnreadable`, `heldWithoutExpiryIsUnreadable`.
-- [ ] **Step 2:** In `OutboxRelayIT.heldSeatEventReachesKafka`, also assert `event.expiresAt()` equals the `expiresAt` in the hold response.
-- [ ] **Step 3:** `.\mvnw.cmd -B -pl inventory-service -am verify` → fails to compile.
-- [ ] **Step 4:** Implement and move. Keep the comments for bugs 010 and 015. `HoldStore` calls `Outbox.add`.
-- [ ] **Step 5:** Same command → all earlier inventory tests (31) and the 5 new reader tests pass.
+- [x] **Step 1:** Write `SeatEventReaderTest`: `readsEveryType` (round trip of all 5 records), `missingTypeIsUnreadable`, `unknownTypeIsUnreadable`, `badJsonIsUnreadable`, `heldWithoutExpiryIsUnreadable`.
+- [x] **Step 2:** In `OutboxRelayIT.heldSeatEventReachesKafka`, also assert `event.expiresAt()` equals the `expiresAt` in the hold response.
+- [x] **Step 3:** `.\mvnw.cmd -B -pl inventory-service -am verify` → fails to compile.
+- [x] **Step 4:** Implement and move. Keep the comments for bugs 010 and 015. `HoldStore` calls `Outbox.add`.
+- [x] **Step 5:** Same command → all earlier inventory tests (31) and the 5 new reader tests pass.
 - [ ] **Step 6:** Ask to commit: `refactor: share outbox and message handling through common`.
 
 ### Task 3: inventory-service sells seats

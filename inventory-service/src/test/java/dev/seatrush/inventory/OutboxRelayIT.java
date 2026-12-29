@@ -32,13 +32,14 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import dev.seatrush.common.events.SeatHeld;
+import dev.seatrush.common.messaging.Topics;
+import dev.seatrush.common.outbox.OutboxRelay;
 import tools.jackson.databind.json.JsonMapper;
 
 // Poll interval of 1h: only the first run at startup is automatic; tests call relayBatch() themselves.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "seatrush.outbox.poll-ms=3600000",
-        "seatrush.outbox.batch-size=5",
-        "spring.kafka.consumer.auto-offset-reset=earliest"})
+        "seatrush.outbox.batch-size=5"})
 @Import(TestcontainersConfig.class)
 class OutboxRelayIT {
 
@@ -46,6 +47,7 @@ class OutboxRelayIT {
     @Autowired JsonMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired OutboxRelay relay;
+    @Autowired HoldRepository holds;
     @Autowired ConsumerFactory<String, String> consumers;
     // Raw type: Boot registers the bean as KafkaTemplate<?, ?>, and spy matching is strict about generics.
     @SuppressWarnings("rawtypes") @MockitoSpyBean KafkaTemplate kafka;
@@ -72,12 +74,13 @@ class OutboxRelayIT {
     @Test
     void heldSeatEventReachesKafka() {
         String orderRef = holdOneSeat();
+        Instant expiresAt = holds.findById(orderRef).orElseThrow().getExpiresAt();
 
         relay.relayAll();
         assertThat(sentAt()).isNotNull();
 
         try (var consumer = consumers.createConsumer("test-" + UUID.randomUUID(), null)) {
-            consumer.subscribe(List.of(OutboxRelay.TOPIC));
+            consumer.subscribe(List.of(Topics.SEAT_EVENTS));
             ConsumerRecord<String, String> found = null;
             long deadline = System.currentTimeMillis() + 10_000;
             while (found == null && System.currentTimeMillis() < deadline) {
@@ -85,13 +88,14 @@ class OutboxRelayIT {
                     if (rec.value().contains(orderRef)) found = rec;
                 }
             }
-            assertThat(found).as("SeatHeld for %s on %s", orderRef, OutboxRelay.TOPIC).isNotNull();
+            assertThat(found).as("SeatHeld for %s on %s", orderRef, Topics.SEAT_EVENTS).isNotNull();
             assertThat(found.key()).isEqualTo(eventId);
             assertThat(found.headers().lastHeader("eventType")).as("eventType header").isNotNull();
             assertThat(new String(found.headers().lastHeader("eventType").value(), StandardCharsets.UTF_8)).isEqualTo("SeatHeld");
             SeatHeld event = json.readValue(found.value(), SeatHeld.class);
             assertThat(event.orderRef()).isEqualTo(orderRef);
             assertThat(event.eventId()).isEqualTo(eventId);
+            assertThat(event.expiresAt()).isEqualTo(expiresAt);
         }
     }
 

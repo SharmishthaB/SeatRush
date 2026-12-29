@@ -40,3 +40,8 @@
 - 2026-12-29: **Head-of-line blocking**: one slow message delays everything behind it in the same Kafka partition. Keep consumers fast and move slow calls to a worker.
 - 2026-12-29: **`ConcurrentHashMap.compute`**: reads and changes one key as a single step, so two threads can't both act on the old value. `get` followed by `put` can. If the function throws, the old value stays.
 - 2026-12-29: **Lost reply**: the server did the work, but the caller gave up before the answer arrived. The mock changes its state first and waits afterwards, so tests can produce this case.
+- 2026-12-30: **Command vs event**: an event says what happened and can't be refused; a command asks for something and can be.
+- 2026-12-30: **Dead-letter topic**: where a message goes when it can't be processed. Retry temporary failures first; send unreadable messages there at once, because retrying can't fix them.
+- 2026-12-30: **`Propagation.MANDATORY`**: the method throws if the caller has no transaction. `Outbox.add` uses it, because an outbox row saved on its own guarantees nothing.
+- 2026-12-30: **Missing JSON fields** (gotcha): Jackson fills a missing record field with null instead of failing. `FAIL_ON_MISSING_CREATOR_PROPERTIES` and `FAIL_ON_NULL_CREATOR_PROPERTIES` make it fail while reading.
+- 2026-12-30: **Time zones** (gotcha): Hibernate stores an `Instant` as UTC, so comparing with MySQL's `NOW(3)` works here (the MySQL container's clock is UTC). This answers the open question from M3. But reading the same column with `JdbcTemplate` as an `Instant` uses this laptop's zone and was 5h30 off. Read times through Hibernate, or let MySQL compare them.
