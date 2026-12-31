@@ -135,6 +135,10 @@
 - **Q: Can a bot with a valid token hold every seat?** A: No. A token fits one user and event, with 4 seats at most and 10 requests per 10 seconds. A bot with many user IDs gets many places, though. Only a login would fix that.
 
 ## M5 Task 5: measuring fairness
-- **Q: How do you know the queue is fair?** A: For each of about 5,000 buyers I compare the real wait with place divided by rate. In five measured runs nobody was more than 2ms early. In the three runs that checked it, nobody was told to wait after their turn.
+- **Q: How do you know the queue is fair?** A: For each of about 5,000 buyers I compare the real wait with place divided by rate. In ten measured runs nobody was more than 2ms early. In the eight runs that checked it, nobody was told to wait after their turn.
 - **Q: Did every test pass?** A: No. I first said nobody may be over 3 seconds late, and that failed. The number included polling and slow replies, so I now check the queue's answers strictly and report the delay separately. A slow service can still pass, so I always give both numbers.
 - **Q: What happens if the waiting room is down for 10 seconds?** A: Places are safe in Redis, but turns keep passing. In my test about 2,400 people then came in within 10 seconds instead of 1,000. A cap would smooth that, but everyone behind them would wait longer.
+
+## M5 final review (bug 026)
+- **Q: Does your waiting room really let in only 100 buyers per second?** A: Turns pass at exactly that rate, but buyers notice them unevenly, so the busiest 10 seconds had up to 1,417 entries instead of 1,000. People can also be up to 5 minutes late for their turn. It controls the average, not every second.
+- **Q: A change made your numbers worse. What did you do?** A: I measured the old version the same way before blaming the change. It was no better, so my first runs had simply been calmer. I corrected the claim instead of keeping the better number.

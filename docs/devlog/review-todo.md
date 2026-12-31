@@ -78,3 +78,7 @@ Code I still need to read and be able to explain. Claude adds items after each t
 ## M5 Task 5: fairness test
 - [ ] `loadtest/queue.js`: `extra_wait_ms` compared with `waiting_after_turn_ms`, and why both are needed.
 - [ ] `docs/metrics.md`, the last section: which claim failed, and what we do and don't know about the cause.
+
+## M5 final review
+- [ ] `queue.lua`, last block: why the ticket's end is counted from the turn, and why it is set again on every poll (bug 026).
+- [ ] `docs/metrics.md`, "After the audit fix": why we also measured the old version.

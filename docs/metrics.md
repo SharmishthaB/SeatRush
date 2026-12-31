@@ -252,3 +252,21 @@ Every run held exactly 500 seats, with doubleHeld 0. The 2 extra requests per ru
 - Run 5 followed one warm-up after a restart of the stack; runs 1-4 came later in one longer session. Suspected: the service was not fully warm yet.
 
 **Restart check:** waiting-room-service restarted about 23s into a run and was away for about 11s. Nobody got in early (minimum -3ms), nobody lost their place, and all 5,001 buyers got in, up to 18.1s late. There were 18,017 failed requests during the gap. Because turns kept passing, **2,405 buyers got in within 10s afterwards**, about twice the normal limit.
+
+### After the audit fix (bug 026), same day
+
+Same command, machine and settings as above. The first measured run with the fix was worse than runs 1-5, so we measured the old waiting room (commit `a5c2e22`) the same way: fresh start, two warm-ups, two measured runs.
+
+| Run | Extra wait, normal: p50 / p99 / max | Most let in within 10s | Queue-jumpers refused | Poll p99 |
+|---|---|---|---|---|
+| Fixed, after one warm-up | 2.88s / 6.69s / 8.16s | 1,417 | 9,538 of 9,538 | 2.51s |
+| Fixed 1 | 1.43s / 4.58s / 5.64s | 1,259 | 9,985 of 9,985 | 1.20s |
+| Fixed 2 | 1.72s / 5.22s / 6.56s | 1,185 | 10,000 of 10,000 | 2.19s |
+| Old 1 | 1.81s / 4.20s / 6.21s | 1,205 | 10,001 of 10,001 | 1.20s |
+| Old 2 | 1.43s / 4.02s / 4.70s | 1,273 | 10,001 of 10,001 | 1.12s |
+
+- **No sign that the fix made it slower.** Two runs each are too few to rule out a small difference.
+- **The limit of 1,200 entries in 10s failed in 4 of these 5 runs.** It assumed that buyers notice their turn at most 2s late, and they were later than that. Turns themselves pass at the set rate.
+- In every run nobody was early or told to wait after their turn, everyone who joined got in, and doubleHeld was 0.
+- k6 started fewer buyers in some runs (4,550-5,003), because the laptop was busy. CPU speed was 64-74% of rated, free RAM 1.3-2.2 GB.
+- Warm-ups (discarded): up to 1,674 entries in 10s, and 17 to 122 failed holds in the first run after each start.

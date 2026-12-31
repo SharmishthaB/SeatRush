@@ -110,7 +110,7 @@ sequenceDiagram
 | Redis key | Purpose |
 |---|---|
 | `queue:{eventId}` | last number given out, now serving, last update; expires 24h after last use |
-| `ticket:{eventId}:{userId}` | the buyer's number; expires 1h after the last poll, or 5 minutes after being let in |
+| `ticket:{eventId}:{userId}` | the buyer's number; expires 5 minutes after their turn is due (bug 026) |
 | `rate:{name}:{who}` | requests in the current 10 seconds (also used by inventory-service) |
 
 ## inventory-service

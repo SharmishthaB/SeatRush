@@ -14,7 +14,7 @@
 
 ## Global Constraints
 - Packages: `dev.seatrush.admission` (module `admission`), `dev.seatrush.waitingroom` (port 8084, Redis only).
-- Admission rate 100 buyers/s (a choice, explained in the spec). Polling every 2s. Admitted ticket and token last 5 minutes; waiting ticket 1h after the last poll; queue 24h after last use.
+- Admission rate 100 buyers/s (a choice, explained in the spec). Polling every 2s. Admitted ticket and token last 5 minutes; waiting ticket 1h after the last poll (changed in the final review to 5 minutes after the turn, bug 026); queue 24h after last use.
 - Limits per 10s: 500 per IP address (waiting room), 10 per user and event (hold).
 - Input: `eventId` 1-36 characters, `X-User-Id` 1-64, as in `HoldController`.
 - `ADMISSION_SECRET` comes from the environment, at least 32 bytes, never logged or printed.
@@ -211,6 +211,6 @@ return {math.max(0, ticket - serving), redis.call('PEXPIRETIME', KEYS[2])}
 
 ### Final review
 
-- [ ] **Step 1:** Review the whole branch with `/ponytail-audit`, as in M4. It reports only.
-- [ ] **Step 2:** Agree with the user which findings to fix. Each bug fixed gets a regression test and a `docs/devlog/bugs/` entry.
-- [ ] **Step 3:** `.\mvnw.cmd -B -T2 verify` and `bash scripts/saga-smoke.sh` pass again after the fixes.
+- [x] **Step 1:** Review the whole branch with `/ponytail-audit`, as in M4. It reports only.
+- [x] **Step 2:** Agree with the user which findings to fix. Each bug fixed gets a regression test and a `docs/devlog/bugs/` entry.
+- [x] **Step 3:** `.\mvnw.cmd -B -T2 verify` and `bash scripts/saga-smoke.sh` pass again after the fixes.

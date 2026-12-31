@@ -29,12 +29,15 @@ Honest list of shortcuts, gaps, and what I would do next.
 - **Virtual threads can still hang a service.** Java can't free a carrier thread while it loads a class (JDK-8371045). It hung inventory-service on 1 CPU (bug 020). 16 carriers make it much less likely, not impossible. Next: remove the flag once Java fixes it, or restart a service automatically. Compose only marks it `unhealthy`.
 
 ## Waiting room (M5)
-- **Slow just after startup.** With 5,000 buyers joining right after a cold start, replies took up to 13s and buyers got in a median of 7.5s late. Send it some traffic before a sale. Once warm, the worst buyers were still 3.4-5.7s late, on one laptop that also ran the load test (`docs/metrics.md`).
+- **Slow just after startup.** With 5,000 buyers joining right after a cold start, replies took up to 13s and buyers got in a median of 7.5s late. Send it some traffic before a sale. Once warm, the worst buyers were still 3.4-8.2s late, on one laptop that also ran the load test (`docs/metrics.md`).
 - **A failed attempt counts too.** Ten hold requests in 10 seconds, even for taken seats, and the buyer has to wait.
-- **Any event ID gets a queue.** The waiting room has no list of concerts, so made-up events fill Redis until their keys expire (24 hours for a queue, 1 hour for a waiting ticket). The limit per IP address slows this down.
+- **Any event ID gets a queue.** The waiting room has no list of concerts, so made-up events fill Redis until their keys expire (24 hours for a queue, 5 minutes after its turn for a ticket). The limit per IP address slows this down.
 - **One person can queue under many names.** There is no login, so each user ID gets its own place.
 - **After an outage, everyone whose turn passed gets in at once.** In a test with an 11s gap, 2,405 buyers entered within 10s instead of about 1,000. A cap on turns per step would prevent it, but would make everyone else wait longer.
 - **Asking more often helps a little.** A buyer who asks every 0.2s notices their turn about a second sooner (median) than one who asks every 2s. Their place doesn't change.
+- **Entry is not perfectly even.** Turns pass at exactly 100 per second, but buyers notice them late and unevenly. In ten measured runs the busiest 10s had 1,115 to 1,417 entries instead of 1,000.
+- **Up to 5 minutes of turns can be saved up.** Buyers who stay away on purpose can come in together within 5 minutes of their turns (bug 026).
+- **Doesn't work behind a load balancer yet.** Every buyer would appear to have the load balancer's address and share one limit, so most would get a 429. Before a real deployment: trust the forwarded address, but only from our own load balancer.
 - **Tokens can't be cancelled.** They run out after 5 minutes.
 - **Shared addresses share a limit.** Many buyers behind one IP address (an office, a mobile network) share 500 requests per 10s. A bot with many addresses avoids it.
 - **Nobody in the queue is told that the seats are gone.**

@@ -135,7 +135,22 @@ class WaitingRoomIT {
 
         assertThat(room.status(eventId, "alice").orElseThrow().ticketExpiresAt()).isEqualTo(first);
         assertThat(room.join(eventId, "alice").ticketExpiresAt()).isEqualTo(first);
-        assertThat(first.toEpochMilli() - redisNow()).isBetween(1L, Duration.ofMinutes(5).toMillis());
+        assertThat(first.toEpochMilli() - redisNow()).isBetween(1L, Duration.ofSeconds(301).toMillis()); // 5 minutes after a turn that was 1s away
+    }
+
+    /** Otherwise buyers could stay away, save up their turns and all come in together (bug 026). */
+    @Test
+    void ticketEndsFiveMinutesAfterItsTurn() {
+        WaitingRoom room = roomAdmitting(1);
+        for (int i = 1; i <= 100; i++) room.join(eventId, "user-" + i);
+        assertThat(secondsLeft(room.status(eventId, "user-100").orElseThrow())).isBetween(300 + 95L, 300 + 100L);
+
+        passTime(Duration.ofSeconds(50));
+        assertThat(secondsLeft(room.status(eventId, "user-100").orElseThrow())).isBetween(300 + 45L, 300 + 50L);
+    }
+
+    private long secondsLeft(Place place) {
+        return (place.ticketExpiresAt().toEpochMilli() - redisNow()) / 1000;
     }
 
     @Test

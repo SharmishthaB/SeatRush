@@ -15,8 +15,7 @@ import org.springframework.stereotype.Component;
 @Component
 class WaitingRoom {
 
-    private static final Duration WAITING_TICKET = Duration.ofHours(1); // since the last poll
-    private static final Duration ADMITTED_TICKET = Duration.ofMinutes(5); // polling doesn't extend it
+    private static final Duration TICKET_AFTER_TURN = Duration.ofMinutes(5); // polling doesn't extend it
     private static final Duration QUEUE = Duration.ofHours(24); // since the last use
 
     @SuppressWarnings("rawtypes") // Redis returns an untyped list
@@ -46,7 +45,7 @@ class WaitingRoom {
         List<?> result = redis.execute(QUEUE_SCRIPT,
                 List.of("queue:{" + eventId + "}", "ticket:{" + eventId + "}:" + userId),
                 String.valueOf(admitPerSecond), join ? "1" : "0",
-                millis(WAITING_TICKET), millis(ADMITTED_TICKET), millis(QUEUE));
+                millis(TICKET_AFTER_TURN), millis(QUEUE));
         long position = (Long) result.get(0);
         if (position < 0) return Optional.empty();
         return Optional.of(new Place(position, Instant.ofEpochMilli((Long) result.get(1))));

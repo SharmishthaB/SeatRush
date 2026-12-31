@@ -64,7 +64,7 @@ sequenceDiagram
 | Key | Holds | Expires |
 |---|---|---|
 | `queue:{eventId}` | last number issued, now serving, last update time | 24h after last use |
-| `ticket:{eventId}:{userId}` | this user's number | 1h after the last poll; once admitted, 5 minutes |
+| `ticket:{eventId}:{userId}` | this user's number | 5 minutes after the turn is due (first version: 1h after the last poll; bug 026) |
 
 **One Lua script does each step**, so two requests can't clash. It uses Redis's own clock, so several instances agree on the time.
 1. Work out how many turns have passed since the last update (`time × rate`) and move "now serving" forward. Leftover fractions of a turn are kept.

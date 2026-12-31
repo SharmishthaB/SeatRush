@@ -89,3 +89,9 @@
 - **A test that should fail must fail clearly.** With 1,000 buyers in 10s no queue built up, so a wrong rate showed only -203ms. With 1,000 in 2s it showed -7.9s.
 - **Time-based turns keep running during an outage.** Nobody loses their place, but the people whose turn passed all come in together.
 - **Splitting a check can hide a problem.** The new fairness check passed a cold-start run in which buyers got in a median of 7.5s late. It only asks if the queue's answers were right, so the delay must always be reported next to it.
+
+## 2026-12-31: M5 final review
+- **A load test only covers the behaviour you wrote into it.** All our buyers kept polling, so it could never show what happens when they stay away and come back together (bug 026).
+- **Compare old and new under the same conditions.** Numbers from an earlier session are not a fair "before". Same start, same warm-ups, then compare.
+- **Repeat before you claim.** Five runs suggested "at most 1,170 in 10s". Five more gave up to 1,417.
+- **An example secret must not work.** If the placeholder is long enough to be accepted, someone will run with it.
