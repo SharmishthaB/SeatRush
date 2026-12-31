@@ -49,3 +49,10 @@ Code I still need to read and be able to explain. Claude adds items after each t
 - [ ] `PaymentWorker.runAll`: why the loop stops, even when payment-service is down.
 - [ ] `SeatCommandListener`, `ReleaseSeat` case: why MySQL comes before Redis here.
 - [ ] `PaymentWorkerIT.secondWorkerTakesTheRemainingOrders`: how it makes two claims overlap.
+
+## 2026-12-31: hang and audit fixes
+- [ ] The four `Dockerfile`s: what a carrier thread is, and why 16.
+- [ ] `HoldService.hold`: why the Redis check comes first, and why it isn't the real claim.
+- [ ] `HoldSweeper` and `free-stranded.lua`: why 60 seconds, and what still protects the sale if it is wrong.
+- [ ] `PaymentWorker.runOnce`: `execute` compared with `submit`.
+- [ ] `docker-compose.yml`, health checks: what "unhealthy" does and doesn't do.

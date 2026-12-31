@@ -1,0 +1,11 @@
+# 026: Ticket counter for the waiting room
+- Date: 2026-12-31
+- Status: Accepted (not built yet). Replaces the Redis sorted set named in the 2026-11-24 spec.
+- Context: every waiting buyer keeps asking "is it my turn?", so that check must stay cheap while the queue grows.
+- Options considered:
+  - A. Ticket counter: each buyer gets the next number, and a "now serving" number rises at a set rate. Pro: small, and finding your place is one subtraction at any queue length. Con: people who leave still use up their turn.
+  - B. Redis sorted set ordered by arrival; a scheduled job removes the first N buyers each second. Pro: can remove people who leave; commonly described for flash sales. Con: needs a scheduled job, and finding your place (`ZRANK`) takes O(log N).
+- Decision: A (chosen by the user).
+- Why (trade-offs): a wasted turn only makes admission slower than planned. It never lets in more buyers than planned, so inventory-service stays protected.
+- Consequences: "now serving" is worked out from the time passed whenever someone asks, so there is no scheduled job.
+- Interview angle: "The queue works like a bakery: take a number and compare it with 'now serving'. Checking your place costs the same with ten people or a million. The price is that no-shows waste turns, which slows entry but never overloads the seats."

@@ -1,0 +1,12 @@
+# 030: The waiting room is for fairness, not overload
+- Date: 2026-12-31
+- Status: Accepted (not built yet). Changes the goal in decision 025's context; decisions 025-028 still stand.
+- Context: M5 was meant to show that a queue keeps holds working under overload. After fixing bugs 020-024, a warm inventory-service on 1 CPU handled 5,000 retrying buyers with no 503s (p99 368-739ms, three runs, `docs/metrics.md`). There was no overload left to prevent at a load this laptop can produce.
+- Options considered:
+  - A. Fairness and controlled entry. Pro: can be proved exactly; the approved design barely changes. Con: a less dramatic result than "errors went from X to 0".
+  - B. Protection during a cold start, where the service still returned 503s. Pro: a visible before and after. Con: warming the service up first is a simpler answer.
+  - C. Raise the load until it breaks. Pro: keeps the original goal. Con: k6 already uses about as much CPU as inventory-service, so we might measure the laptop.
+- Decision: A (chosen by the user).
+- Why (trade-offs): without a queue, seats go to whoever sends requests fastest, which favours bots and fast connections. A queue fixes that at any load.
+- Consequences: no document may claim that the waiting room prevents overload here. The load test measures order, entry rate and queue-jumping instead.
+- Interview angle: "I planned the queue to protect the service, but measured first. Fixing what the load test found made the service cope on its own, so the queue's job became fairness: your place depends on when you arrived, not on how fast you click."

@@ -87,6 +87,7 @@ Redis decides who holds a seat. MySQL makes the final decision on a sale, and Ka
 ```mermaid
 flowchart LR
     C[Client] -->|POST hold| API[HoldController / HoldService]
+    API -->|0. taken by someone else?| R
     API -->|1. key already used?| DB[(MySQL<br/>hold + outbox)]
     API -->|2. claim.lua, atomic| R[(Redis<br/>seats, holds with TTL)]
     API -->|3. winner only:<br/>hold + outbox row, one transaction| DB
@@ -96,8 +97,9 @@ flowchart LR
 ```
 
 ### Components
-- **HoldService**: idempotency lookup → Redis claim → save. It frees the seat only if the save certainly didn't happen; otherwise the 5-minute TTL does (decisions 013, 018).
+- **HoldService**: seat already taken? (Redis) → idempotency lookup → Redis claim → save. Losing buyers never reach MySQL (bug 021). It frees the seat only if the save certainly didn't happen; otherwise the 5-minute TTL does (decisions 013, 018).
 - **RedisInventory**: runs `claim.lua` / `release.lua`. One script checks the seat, checks the 4-seat limit and sets the hold, so nothing can run in between.
+- **HoldSweeper**: every 30s, frees seats held in Redis for over 60s that MySQL never recorded (decision 029).
 - **HoldStore**: writes the hold and its outbox row in one MySQL transaction.
 - **SeatCommandListener / SeatSaleService**: on `ConfirmSeat`, checks for a repeat in MySQL, runs `confirm.lua` (removes the hold's expiry), then sells the seat with a conditional update. That update is the final guard: it works only if nobody has bought the seat. On `ReleaseSeat`, ends the hold in MySQL, then frees it in Redis (bug 016).
 - **OutboxRelay** (in `common`, shared with booking-service, decision 022): sends unsent rows to Kafka, at-least-once (decision 015). Repeats while batches are full, and puts the event type in an `eventType` header (decision 019). Uses READ COMMITTED and one 2s deadline per batch, so a slow Kafka doesn't block new holds (bug 010).
@@ -134,7 +136,7 @@ Port 8083. A mock card gateway with authorize, capture and cancel. The order num
 |---|---|---|
 | `seat-events` | inventory to booking | `SeatHeld`, `SeatSold`, `SeatRejected` |
 | `seat-commands` | booking to inventory | `ConfirmSeat`, `ReleaseSeat` |
-| `seat-events-dlt`, `seat-commands-dlt` | dead-letter topics | messages that still failed after about 60s of retries, or that can't be read |
+| `seat-events-dlt`, `seat-commands-dlt` | dead-letter topics | messages that still failed after retries (about 60s in booking, 5 minutes in inventory), or that can't be read |
 
 All use `eventId` as the key, so one concert's messages stay in order.
 

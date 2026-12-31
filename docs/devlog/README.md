@@ -25,6 +25,12 @@
 - [022: Shared outbox code](decisions/022-shared-outbox-code-in-common.md): one copy in `common`; each service keeps its own table.
 - [023: Failed captures stay in the orders table](decisions/023-park-failed-captures-in-the-orders-table.md): replaces the dead-letter part of 020.
 - [024: No processed-events table](decisions/024-no-processed-events-table.md): order state already ignores repeated and late messages.
+- [025: Separate waiting-room service](decisions/025-separate-waiting-room-service.md): admitted buyers get a signed token that inventory checks locally.
+- [026: Ticket counter for the waiting room](decisions/026-ticket-counter-for-the-waiting-room.md): take a number and compare it with "now serving"; replaces the planned sorted set.
+- [027: HMAC admission token](decisions/027-hmac-admission-token.md): signed with the JDK, checked without a lookup; no JWT library.
+- [028: Fixed-window rate limit](decisions/028-fixed-window-rate-limit.md): one expiring Redis counter; stops floods, not precise.
+- [029: Sweep stranded holds](decisions/029-sweep-stranded-holds.md): a small job frees Redis holds that MySQL never recorded.
+- [030: Waiting room for fairness](decisions/030-waiting-room-for-fairness.md): load tests showed no overload to prevent, so M5 proves fair entry instead.
 
 ## Bugs
 - [001: JAVA_HOME points to deleted JDK](bugs/001-java-home-points-to-deleted-jdk.md): Maven Wrapper couldn't find Java; fixed system variable.
@@ -46,6 +52,11 @@
 - [017: Second payment worker got no orders](bugs/017-second-payment-worker-got-no-orders.md): sorting before LIMIT locked every due order; now one status per query, on the index.
 - [018: Slow payments blocked the outbox relay](bugs/018-slow-payments-blocked-the-outbox-relay.md): two scheduled jobs shared one thread; now two threads.
 - [019: Payment worker paused with orders waiting](bugs/019-payment-worker-paused-with-orders-waiting.md): bug 015 repeated in new code; now repeats while batches are full.
+- [020: Stuck carrier threads hung inventory](bugs/020-stuck-carrier-threads-hung-inventory.md): class loading blocked the few real threads behind virtual threads; now 16 of them.
+- [021: Losing buyers waited for MySQL](bugs/021-losing-buyers-waited-for-mysql.md): Redis is asked first now, so a taken seat costs no database connection.
+- [022: Seats stranded in Redis](bugs/022-seats-stranded-in-redis.md): held but never saved; a job frees them after about a minute.
+- [023: Payment worker hid some errors](bugs/023-payment-worker-hid-some-errors.md): `submit` swallowed them; now `execute`.
+- [024: Seat commands gave up too early](bugs/024-seat-commands-gave-up-too-early.md): retried for 5 minutes instead of 1.
 
 ## Other
 - [review-todo.md](review-todo.md): code the owner still has to review.

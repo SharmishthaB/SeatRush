@@ -60,3 +60,8 @@
 - 2026-12-30: **SKIP LOCKED and sorting** (gotcha): InnoDB locks the rows it reads, not the rows it returns. If MySQL has to sort before `LIMIT` ("Using filesort" in `EXPLAIN`), one worker locks every matching row and the others get nothing.
 - 2026-12-30: **FORCE INDEX**: tells MySQL to use the named index instead of choosing by estimated cost. Useful when correctness or locking depends on the index, not only speed.
 - 2026-12-30: **Scheduled jobs share a thread** (gotcha): with virtual threads on, Spring runs all `fixedDelay` jobs on one thread, so a slow job delays the others.
+
+## 2026-12-31: M5 load tests
+- **Warm up before measuring.** A Java service is slow just after it starts, probably because the JVM (the program that runs Java) is still compiling the busiest code. The same 5,000-buyer test went from 30% errors to none within three runs, with no code change. A "before" measured cold and an "after" measured warm would have made the waiting room look good for the wrong reason.
+- **Check the laptop's power first.** On battery, at about half CPU speed, the hold test returned thousands of 503s. On mains power, with other apps closed, it returned none.
+- **Virtual threads can still deadlock on Java 25.** Virtual threads take turns on a few real "carrier" threads, by default one per CPU. A virtual thread that has to wait normally gives up its carrier. While it is loading a class it can't (this is called pinning). On 1 CPU, two pinned threads were enough to hang inventory-service. Known Java issue: JDK-8371045.

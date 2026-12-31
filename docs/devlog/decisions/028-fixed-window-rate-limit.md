@@ -1,0 +1,12 @@
+# 028: Fixed-window rate limit in Redis
+- Date: 2026-12-31
+- Status: Accepted (not built yet)
+- Context: one address must not flood the waiting room, and one admitted buyer must not flood inventory-service.
+- Options considered:
+  - A. Fixed window: count requests per 10 seconds in Redis. Pro: one counter with an expiry. Con: up to twice the limit can pass around a window change.
+  - B. Token bucket: requests spend tokens that refill steadily. Pro: smoother. Con: more state and logic.
+  - C. Bucket4j library. Pro: ready-made token bucket. Con: a new dependency.
+- Decision: A (chosen by the user).
+- Why (trade-offs): the limit is there to stop floods, so being briefly off by a factor of two is fine.
+- Consequences: the waiting room counts by IP address (user IDs can be made up). Inventory counts by the admitted user and event. Buyers who share an address share its limit, and a bot with many addresses gets past it.
+- Interview angle: "It's a counter that expires after 10 seconds. The known flaw is the edge of the window, where double the limit can get through. That doesn't matter for stopping floods; if I needed smooth traffic, I'd use a token bucket."

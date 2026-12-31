@@ -102,3 +102,19 @@
 - **Q: payment-service is down and every batch is full. Does `runAll` loop forever?** A: No. A failed order gets a later retry time, so it isn't due again at once. The loop ends when fewer than 50 orders are due, and the failed ones come back after their wait.
 - **Q: You always take CAPTURING orders first. Can the others starve?** A: Not for long. An order only reaches CAPTURING after being authorized, so captures can't keep growing without authorizations. Failed captures wait longer each time and stop after 10 tries.
 - **Q: What does FORCE INDEX cost you?** A: The query is tied to the index name, so dropping or renaming that index breaks it. I accept that because the locking depends on the index, and a test covers it.
+
+## M5 design: waiting room (not built yet)
+- **Q: inventory-service handled 10,000 attempts per second at peak without a 503. Why add a queue?** A: That was with up to 4 CPUs. Limited to 1 CPU and freshly started, it answered 49% of requests with 503 at a peak of 5,000. Once warm, the same 1 CPU coped with 5,000 buyers who each tried once. So a queue only helps when demand stays above what the service can do, and I have to show such a load. I still have to measure that the queue works.
+- **Q: Isn't the queue just moving the overload to another service?** A: It moves the crowd to cheaper work. Checking your place is one small Redis script, while a hold request also reads MySQL. Whether that is enough is for the load test to show.
+
+## Bug 020: the hang
+- **Q: Didn't Java 24 fix virtual thread pinning?** A: Only for `synchronized` blocks. A virtual thread still can't leave its carrier while native code is on its stack, and class loading is such a case.
+- **Q: Why 16 carriers and not 2 or 1,000?** A: It is a judgement, not a tuned number. It leaves room for several stuck threads, and idle carriers cost little. The operating system still shares the CPU between them.
+
+## Audit fixes (bugs 021-024)
+- **Q: You check Redis, then MySQL, then Redis again. Isn't the first check a race?** A: It is only a shortcut for saying no. If the seat is taken a moment later, the claim script still decides. A wrong "free" costs one extra lookup and can't cause a double hold.
+- **Q: What if the sweeper frees a seat whose save is just slow?** A: It waits 60 seconds, so that is very unlikely. If it happens, two people hold the seat, but the sale checks Redis and MySQL for the order, so one is rejected and never charged.
+
+## M5 goal change (decision 030)
+- **Q: Your service copes without a queue. Why build one?** A: Coping is not the same as being fair. Without a queue, seats go to whoever sends requests fastest, so scripts win. With one, your place depends on when you arrived.
+- **Q: How do you prove a queue is fair?** A: If I join at place 812 and 100 people enter per second, my turn comes after 8.12 seconds. For every buyer I compare that with the real wait. Nobody may be early, and nobody more than 3 seconds late. That is the plan; it hasn't been measured yet.
