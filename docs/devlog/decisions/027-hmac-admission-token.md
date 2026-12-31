@@ -1,6 +1,6 @@
 # 027: Admission token signed with HMAC, using only the JDK
 - Date: 2026-12-31
-- Status: Accepted (not built yet)
+- Status: Accepted (built)
 - Context: inventory-service must check that a buyer was admitted before it does any Redis or MySQL work.
 - Options considered:
   - A. Small HMAC token (event, user, expiry, signature) with the JDK's own crypto. Pro: no lookup, no new library, every line can be explained. Con: we own the format and its tests, and a token can't be cancelled early.

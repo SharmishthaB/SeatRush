@@ -1,6 +1,6 @@
 # 026: Ticket counter for the waiting room
 - Date: 2026-12-31
-- Status: Accepted (not built yet). Replaces the Redis sorted set named in the 2026-11-24 spec.
+- Status: Accepted (built). Replaces the Redis sorted set named in the 2026-11-24 spec.
 - Context: every waiting buyer keeps asking "is it my turn?", so that check must stay cheap while the queue grows.
 - Options considered:
   - A. Ticket counter: each buyer gets the next number, and a "now serving" number rises at a set rate. Pro: small, and finding your place is one subtraction at any queue length. Con: people who leave still use up their turn.

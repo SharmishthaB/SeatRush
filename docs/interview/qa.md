@@ -103,7 +103,7 @@
 - **Q: You always take CAPTURING orders first. Can the others starve?** A: Not for long. An order only reaches CAPTURING after being authorized, so captures can't keep growing without authorizations. Failed captures wait longer each time and stop after 10 tries.
 - **Q: What does FORCE INDEX cost you?** A: The query is tied to the index name, so dropping or renaming that index breaks it. I accept that because the locking depends on the index, and a test covers it.
 
-## M5 design: waiting room (not built yet)
+## M5 design: waiting room (built in Tasks 2-4)
 - **Q: inventory-service handled 10,000 attempts per second at peak without a 503. Why add a queue?** A: That was with up to 4 CPUs. Limited to 1 CPU and freshly started, it answered 49% of requests with 503 at a peak of 5,000. Once warm, the same 1 CPU coped with 5,000 buyers who each tried once. So a queue only helps when demand stays above what the service can do, and I have to show such a load. I still have to measure that the queue works.
 - **Q: Isn't the queue just moving the overload to another service?** A: It moves the crowd to cheaper work. Checking your place is one small Redis script, while a hold request also reads MySQL. Whether that is enough is for the load test to show.
 
@@ -128,3 +128,8 @@
 - **Q: Why not a Redis list or sorted set of waiting buyers?** A: Finding your place in a list means searching it. With a counter, your place is one subtraction, however long the queue is (decision 026).
 - **Q: What if a buyer closes the tab?** A: Their turn passes unused, so fewer than 100 per second may really enter. I accept that: letting in too few is safe, and guessing who left could let in too many.
 - **Q: What if you run two copies of this service?** A: It should work, because all state is in Redis, each step is one script, and the time comes from Redis's clock. I have only run one copy.
+
+## M5 Task 4: holds need a token
+- **Q: What if the waiting room is down during the sale?** A: Nobody new gets in, but buyers who already have a token can still hold seats, because inventory checks tokens itself.
+- **Q: Both services share one secret. What is the risk?** A: If either leaks it, anyone can make tokens. With a key pair, inventory would hold only a public key that can check but not sign. For two services I run myself, one secret is simpler (decision 027).
+- **Q: Can a bot with a valid token hold every seat?** A: No. A token fits one user and event, with 4 seats at most and 10 requests per 10 seconds. A bot with many user IDs gets many places, though. Only a login would fix that.

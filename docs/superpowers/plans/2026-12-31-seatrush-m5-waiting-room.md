@@ -170,17 +170,17 @@ return {math.max(0, ticket - serving), redis.call('PEXPIRETIME', KEYS[2])}
 - Produces: `POST .../hold` also reads `X-Admission-Token`. Order of checks: missing headers and lengths (400), token (403 `ADMISSION_REQUIRED`), limit (429 `RATE_LIMITED`), then `HoldService` as before. The limit uses name `hold`, who `{<eventId>}:<userId>`, setting `seatrush.rate-limit.per-user` (10).
 - Test helper: `InventoryApi` takes an `AdmissionTokens` and adds a valid token to every `hold(...)`, so existing tests keep their calls. New `holdWithToken(eventId, seatId, userId, key, token)` sends the given token, or none if null.
 
-- [ ] **Step 1:** Update `InventoryApi` and everything that creates it. Add to `HoldApiIT`:
+- [x] **Step 1:** Update `InventoryApi` and everything that creates it. Add to `HoldApiIT`:
   - `badTokenIs403AndTouchesNothing`: parameterized over no token, broken text, expired, another user's, another event's → 403, no Redis hold, `HoldRepository` spy never called.
   - `badTokenIs403EvenWhenRedisIsFrozen`: Redis paused, no token → 403. This proves the check comes first.
   - `eleventhHoldInTenSecondsIs429`: 11 requests by one user → the 11th is 429; another user still gets an answer from the hold logic.
-- [ ] **Step 2:** `.\mvnw.cmd -B -pl inventory-service -am verify` → the new tests fail.
-- [ ] **Step 3:** Implement. Same command → all pass, including the existing hold tests.
-- [ ] **Step 4:** Compose: add waiting-room-service (port 8084, the same health check as the other services, `SPRING_DATA_REDIS_HOST: redis`, `ADMISSION_SECRET: ${ADMISSION_SECRET:?set ADMISSION_SECRET in .env}`, `SEATRUSH_QUEUE_ADMIT_PER_SECOND: ${ADMIT_PER_SECOND:-100}`, `SEATRUSH_RATE_LIMIT_PER_IP: ${RATE_LIMIT_PER_IP:-500}`, waits for healthy Redis). Give inventory-service the same secret. Add a placeholder of at least 32 characters to `.env.example`. Tell the user that their `.env` needs a new line, and offer to add a random value without printing it.
-- [ ] **Step 5:** `scripts/saga-smoke.sh`: `hold` first joins and polls until `ADMITTED` (at most 30s), then sends the token. New first check: a hold without a token gets 403.
-- [ ] **Step 6:** `.\mvnw.cmd -B -T2 verify`, then `docker compose up -d --build --wait`, then `bash scripts/saga-smoke.sh` → exit 0. CI needs no new step, because it copies `.env.example` and runs the same script; check that `ci.yml` still matches.
-- [ ] **Step 7:** Update `README.md` (service, API, the "buy a seat" commands), `docs/architecture.md`, and `CLAUDE.md` (modules). Mark decisions 025-028 as built. The README also has the user's own uncommitted rewrite: keep it.
-- [ ] **Step 8:** Ask to commit: `feat: require an admission token to hold a seat`. Ask first how to handle the uncommitted README rewrite.
+- [x] **Step 2:** `.\mvnw.cmd -B -pl inventory-service -am verify` → the new tests fail.
+- [x] **Step 3:** Implement. Same command → all pass, including the existing hold tests.
+- [x] **Step 4:** Compose: add waiting-room-service (port 8084, the same health check as the other services, `SPRING_DATA_REDIS_HOST: redis`, `ADMISSION_SECRET: ${ADMISSION_SECRET:?set ADMISSION_SECRET in .env}`, `SEATRUSH_QUEUE_ADMIT_PER_SECOND: ${ADMIT_PER_SECOND:-100}`, `SEATRUSH_RATE_LIMIT_PER_IP: ${RATE_LIMIT_PER_IP:-500}`, waits for healthy Redis). Give inventory-service the same secret. Add a placeholder of at least 32 characters to `.env.example`. Tell the user that their `.env` needs a new line, and offer to add a random value without printing it.
+- [x] **Step 5:** `scripts/saga-smoke.sh`: `hold` first joins and polls until `ADMITTED` (at most 30s), then sends the token. New first check: a hold without a token gets 403.
+- [x] **Step 6:** `.\mvnw.cmd -B -T2 verify`, then `docker compose up -d --build --wait`, then `bash scripts/saga-smoke.sh` → exit 0. CI needs no new step, because it copies `.env.example` and runs the same script; check that `ci.yml` still matches.
+- [x] **Step 7:** Update `README.md` (service, API, the "buy a seat" commands), `docs/architecture.md`, and `CLAUDE.md` (modules). Mark decisions 025-028 as built. The README also has the user's own uncommitted rewrite: keep it.
+- [x] **Step 8:** Ask to commit: `feat: require an admission token to hold a seat`. Ask first how to handle the uncommitted README rewrite.
 
 ### Task 5: Measure fairness
 

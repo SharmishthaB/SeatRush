@@ -68,3 +68,9 @@ Code I still need to read and be able to explain. Claude adds items after each t
 - [ ] `queue.lua`: why unused turns are dropped but part of a turn is kept.
 - [ ] `queue.lua`: why polling extends a waiting ticket but not an admitted one.
 - [ ] `QueueController.check`: why `}` is refused (bug 025), and why the limit counts IP addresses.
+
+## M5 Task 4: holds need a token
+- [ ] `HoldController.hold`: the order of the checks, and what each status code tells the buyer.
+- [ ] `HoldApiIT.badTokenIs403EvenWhenRedisIsFrozen`: how it proves that order.
+- [ ] `docker-compose.yml`: why two services get the same `ADMISSION_SECRET`.
+- [ ] `scripts/saga-smoke.sh`: `admit` and step 0.

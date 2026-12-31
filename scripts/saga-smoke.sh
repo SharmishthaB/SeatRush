@@ -5,6 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 INVENTORY=localhost:8081/api/inventory/events
+QUEUE=localhost:8084/api/queue/events
 BOOKING=localhost:8082/api/bookings
 EVENT="smoke-$(date +%s)-$RANDOM" # a new concert each run, so old data can't affect the result
 
@@ -18,8 +19,20 @@ set_decline_rate() {
 # Prints the value of a text field in a JSON object.
 field() { grep -o "\"$1\":\"[^\"]*\"" | cut -d'"' -f4; }
 
+admit() { # user -> admission token
+  local answer
+  for _ in $(seq 30); do
+    answer=$(curl -sSf --retry 20 --retry-delay 3 --retry-all-errors -X POST -H "X-User-Id: $1" "$QUEUE/$EVENT/join")
+    if grep -q '"status":"ADMITTED"' <<< "$answer"; then field token <<< "$answer"; return; fi
+    sleep 1
+  done
+  fail "$1 was not let in within 30s"
+}
+
 hold() { # seat, user -> response body
-  curl -sSf -X POST -H "X-User-Id: $2" -H "Idempotency-Key: $EVENT-$2" "$INVENTORY/$EVENT/seats/$1/hold"
+  local token
+  token=$(admit "$2") || return 1
+  curl -sSf -X POST -H "X-User-Id: $2" -H "Idempotency-Key: $EVENT-$2" -H "X-Admission-Token: $token" "$INVENTORY/$EVENT/seats/$1/hold"
 }
 
 wait_for_status() { # orderRef, user, expected status
@@ -39,6 +52,10 @@ set_decline_rate 0
 seats=$(curl -sSf --retry 20 --retry-delay 3 --retry-all-errors -X POST "$INVENTORY/$EVENT/seed?seats=2" | grep -oE '[0-9a-f-]{36}')
 seat1=$(sed -n 1p <<< "$seats")
 seat2=$(sed -n 2p <<< "$seats")
+
+echo "0. Nobody gets a seat without queueing"
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "X-User-Id: mallory" -H "Idempotency-Key: $EVENT-mallory" "$INVENTORY/$EVENT/seats/$seat1/hold")
+[ "$code" = 403 ] || fail "a hold without a token returned $code, expected 403"
 
 echo "1. A paid order gets its seat"
 order=$(hold "$seat1" alice | field orderRef)

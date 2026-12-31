@@ -1,6 +1,6 @@
 # 025: Separate waiting-room service with a signed token
 - Date: 2026-12-31
-- Status: Accepted (not built yet). The goal in the context below was replaced by decision 030; the choice of a separate service stands.
+- Status: Accepted (built). The goal in the context below was replaced by decision 030; the choice of a separate service stands.
 - Context: M5 must show that a waiting room keeps seat holds working under a load that would otherwise overload inventory-service. Today anyone can call the hold endpoint directly.
 - Options considered:
   - A. Separate `waiting-room-service`. Admitted buyers get a signed token, and inventory-service checks it. Pro: queue traffic can't use up inventory's threads or MySQL connections; the check needs no network call. Con: one more service and a shared secret.

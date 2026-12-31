@@ -28,7 +28,9 @@ Honest list of shortcuts, gaps, and what I would do next.
 ## All services
 - **Virtual threads can still hang a service.** Java can't free a carrier thread while it loads a class (JDK-8371045). It hung inventory-service on 1 CPU (bug 020). 16 carriers make it much less likely, not impossible. Next: remove the flag once Java fixes it, or restart a service automatically. Compose only marks it `unhealthy`.
 
-## Waiting room (M5, in progress)
-- **Inventory doesn't check the token yet.** Until M5 Task 4, buyers can still hold seats without queueing.
+## Waiting room (M5)
+- **Fairness under load is not measured yet** (M5 Task 5).
+- **The older hold load tests don't work right now.** `crowd.js` and `flash-sale.js` send no token, so every hold gets a 403. Fixed in M5 Task 5.
+- **A failed attempt counts too.** Ten hold requests in 10 seconds, even for taken seats, and the buyer has to wait.
 - **Any event ID gets a queue.** The waiting room has no list of concerts, so made-up events fill Redis until their keys expire (24 hours for a queue, 1 hour for a waiting ticket). The limit per IP address slows this down.
 - **One person can queue under many names.** There is no login, so each user ID gets its own place.

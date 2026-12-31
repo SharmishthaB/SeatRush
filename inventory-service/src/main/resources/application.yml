@@ -1,5 +1,5 @@
 # Credentials are NOT in this file. Set them as environment variables:
-# SPRING_DATASOURCE_URL/USERNAME/PASSWORD, SPRING_DATA_REDIS_HOST, SPRING_KAFKA_BOOTSTRAP_SERVERS.
+# SPRING_DATASOURCE_URL/USERNAME/PASSWORD, SPRING_DATA_REDIS_HOST, SPRING_KAFKA_BOOTSTRAP_SERVERS, ADMISSION_SECRET.
 server:
   port: 8081
 spring:
@@ -31,6 +31,10 @@ spring:
 seatrush:
   hold-ttl-seconds: 300
   user-limit: 4
+  admission:
+    secret: ${ADMISSION_SECRET:} # the same as in waiting-room-service, at least 32 bytes
+  rate-limit:
+    per-user: 10 # hold requests per 10 seconds, for one user and event
   sweep-ms: 30000 # how often to look for seats held in Redis but never saved in MySQL
   kafka:
     # How long a failing message is retried before it goes to the dead-letter topic. As long as a hold lasts,

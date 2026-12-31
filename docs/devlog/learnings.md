@@ -77,3 +77,8 @@
 - **Cap what builds up while nobody uses it.** Without the cap, one quiet hour at 100 per second would let 360,000 buyers in at once.
 - **Keep the remainder when rounding down.** 5ms at 300 per second is 1.5 turns. Dropping the half on every poll makes the queue slower the more people poll.
 - **A test can pass for the wrong reason.** `frequentPollingLosesNoTurns` passed even with that bug, because the time the test itself took added turns that hid the lost ones. Breaking the code on purpose showed it; now the test counts its own time.
+
+## 2026-12-31: M5 Task 4, holds need a token
+- **Put the cheapest check first.** The token check needs no network call, so refusing a crowd without tokens costs almost nothing.
+- **Prove an order by breaking the later step.** With Redis frozen, a missing token still gives 403. That is only possible if the token is checked before Redis.
+- **403 or 429?** 403 means "you may not do this", so trying again won't help until you have queued. 429 means "you may, but not this often", so waiting is enough.

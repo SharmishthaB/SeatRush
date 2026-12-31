@@ -12,6 +12,8 @@ import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import dev.seatrush.admission.RateLimitedException;
+
 /** Maps exceptions to HTTP status codes in one place. */
 @RestControllerAdvice
 class ApiErrors {
@@ -36,6 +38,16 @@ class ApiErrors {
     @ExceptionHandler({MissingRequestHeaderException.class, IllegalArgumentException.class})
     ResponseEntity<Map<String, String>> badRequest(Exception e) {
         return ResponseEntity.badRequest().body(Map.of("error", "BAD_REQUEST", "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(AdmissionRequiredException.class)
+    ResponseEntity<Map<String, String>> admissionRequired(AdmissionRequiredException e) {
+        return ResponseEntity.status(403).body(Map.of("error", "ADMISSION_REQUIRED"));
+    }
+
+    @ExceptionHandler(RateLimitedException.class)
+    ResponseEntity<Map<String, String>> rateLimited(RateLimitedException e) {
+        return ResponseEntity.status(429).body(Map.of("error", "RATE_LIMITED"));
     }
 
     /** No DB connection free within Hikari's connection-timeout, or Redis down or too slow: tell the client to back off instead of hanging. */

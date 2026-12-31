@@ -93,6 +93,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:?set MYSQL_USER in .env}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
       SPRING_DATA_REDIS_HOST: redis
+      ADMISSION_SECRET: ${ADMISSION_SECRET:?set ADMISSION_SECRET in .env}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
     depends_on:
       mysql:
@@ -100,6 +101,23 @@ services:
       redis:
         condition: service_healthy
       kafka:
+        condition: service_healthy
+
+  waiting-room-service:
+    # Lets buyers into the sale in arrival order. Signs tokens that inventory-service checks, so both need the same secret.
+    build: ./waiting-room-service
+    ports:
+      - "127.0.0.1:8084:8084"
+    healthcheck:
+      <<: *answers-http
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8084; printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3; head -c 4 <&3 | grep -q HTTP"]
+    environment:
+      SPRING_DATA_REDIS_HOST: redis
+      ADMISSION_SECRET: ${ADMISSION_SECRET:?set ADMISSION_SECRET in .env}
+      SEATRUSH_QUEUE_ADMIT_PER_SECOND: ${ADMIT_PER_SECOND:-100}
+      SEATRUSH_RATE_LIMIT_PER_IP: ${RATE_LIMIT_PER_IP:-500}   # per 10 seconds; raised for load tests
+    depends_on:
+      redis:
         condition: service_healthy
 
   payment-service:

@@ -20,6 +20,12 @@
             <artifactId>common</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- Admission token and rate limit, shared with waiting-room-service. -->
+        <dependency>
+            <groupId>dev.seatrush</groupId>
+            <artifactId>admission</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>

@@ -24,6 +24,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import dev.seatrush.admission.AdmissionTokens;
 import dev.seatrush.common.events.ConfirmSeat;
 import dev.seatrush.common.events.ReleaseSeat;
 import dev.seatrush.common.events.SeatEvent;
@@ -31,7 +32,8 @@ import dev.seatrush.common.messaging.Topics;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Selling a held seat: Redis says who holds it, MySQL makes the final decision. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "seatrush.rate-limit.per-user=1000") // some tests ask every 100ms until a seat is free
 @Import(TestcontainersConfig.class)
 class SeatSaleIT {
 
@@ -42,6 +44,7 @@ class SeatSaleIT {
     @Autowired KafkaTemplate<String, String> kafka;
     @Autowired SeatSaleService sales;
     @MockitoSpyBean SaleStore store; // real by default; one test makes it fail
+    @Autowired AdmissionTokens tokens;
     InventoryApi api;
     String eventId;
     String seatId;
@@ -50,7 +53,7 @@ class SeatSaleIT {
     /** Every test starts with one seat, held by alice. */
     @BeforeEach
     void holdOneSeat() {
-        api = new InventoryApi(port, json);
+        api = new InventoryApi(port, json, tokens);
         eventId = UUID.randomUUID().toString();
         seatId = api.seed(eventId, 1).getFirst();
         orderRef = api.body(api.hold(eventId, seatId, "alice", eventId + "-k1")).get("orderRef").asString();

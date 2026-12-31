@@ -1,6 +1,6 @@
 # 028: Fixed-window rate limit in Redis
 - Date: 2026-12-31
-- Status: Accepted (not built yet)
+- Status: Accepted (built)
 - Context: one address must not flood the waiting room, and one admitted buyer must not flood inventory-service.
 - Options considered:
   - A. Fixed window: count requests per 10 seconds in Redis. Pro: one counter with an expiry. Con: up to twice the limit can pass around a window change.

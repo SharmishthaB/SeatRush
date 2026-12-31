@@ -40,4 +40,4 @@ jobs:
 
       - name: Show service logs if something failed
         if: failure()
-        run: docker compose logs --tail 200 booking-service inventory-service payment-service
+        run: docker compose logs --tail 200 booking-service inventory-service payment-service waiting-room-service

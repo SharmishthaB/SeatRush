@@ -5,10 +5,12 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
+import dev.seatrush.admission.AdmissionConfig;
 import dev.seatrush.common.messaging.Topics;
 
 // The outbox and message classes live in common, outside this package, so Spring must be told to look there too.
@@ -16,6 +18,7 @@ import dev.seatrush.common.messaging.Topics;
 @EntityScan({"dev.seatrush.inventory", "dev.seatrush.common"})
 @EnableJpaRepositories({"dev.seatrush.inventory", "dev.seatrush.common"})
 @EnableScheduling
+@Import(AdmissionConfig.class)
 public class InventoryApplication {
 
     /** Created on startup if missing. Partitioned by eventId (the record key), so one event's messages stay in order. */

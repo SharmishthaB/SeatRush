@@ -1,84 +1,94 @@
 # SeatRush
 
-A flash-sale ticketing backend whose core promise is: **a seat is never sold twice**, even when thousands of buyers click at once.
+A ticketing backend for flash sales. It never sells the same seat twice, even when thousands of people click at once.
 
-> Status: two designs work. The baseline sells seats with MySQL row locks. The second design holds seats in Redis, then sells them through a booking saga with a mock payment. The baseline purchase and the Redis hold are load-tested; the full saga is tested for correctness, not speed.
+I built it two ways to compare them. The first locks rows in MySQL. The second holds seats in Redis, then runs each order through payment and the final sale. Payments are mocked. The MySQL purchase and the Redis hold are load-tested; the full order flow is tested for correctness only.
 
-## Architecture
-Built now (details and diagrams: `docs/architecture.md`):
-- `baseline-service` (port 8080): sells seats inside a MySQL transaction using `SELECT ... FOR UPDATE` row locks, with idempotency keys and a 4-seats-per-user limit.
-- `inventory-service` (port 8081): holds seats for 5 minutes with an atomic Redis Lua script, records each hold and its event in one MySQL transaction (transactional outbox), and relays the events to Kafka. It also makes the final sale, with a MySQL update that only one order can win.
-- `booking-service` (port 8082): runs the saga (a chain of steps across services, where early steps can be undone): authorize the payment, sell the seat, then take the money. If the seat is lost, the payment is cancelled.
-- `payment-service` (port 8083): a mock payment gateway with a configurable delay and decline rate.
+## How it works
 
-Planned: a waiting room in front, a reconciler that compares Redis with MySQL, and dashboards. Full design: `docs/superpowers/specs/2026-11-24-seatrush-design.md`.
+- `baseline-service` (8080) sells a seat in one MySQL transaction with `SELECT ... FOR UPDATE`.
+- `inventory-service` (8081) holds a seat for 5 minutes with an atomic Redis Lua script. It also makes the final sale, using a MySQL update that only one order can win.
+- `booking-service` (8082) runs the saga, a chain of steps where the early ones can be undone: authorize the payment, sell the seat, take the money. If the seat is lost, it cancels the payment.
+- `payment-service` (8083) is a mock payment gateway with a configurable delay and decline rate.
+- `waiting-room-service` (8084) is the queue in front of the sale. It lets 100 buyers per second in, in the order they arrived, and gives each a signed token. Without one, `inventory-service` refuses to hold a seat.
 
-## Tech stack (and why)
-- **Java 25 (LTS) + Spring Boot 4.2.0**: current long-term-support Java with records, sealed types and virtual threads; Spring Boot is the industry-standard Java backend framework.
-- **Maven via the Maven Wrapper**: simple conventions; the wrapper pins the Maven version so every machine builds the same way.
-- **Spring Data JPA + Flyway**: JPA maps seats/purchases to tables; Flyway applies versioned SQL migrations so every database has the same schema.
-- **Testcontainers**: integration tests run against a real throwaway MySQL, because the correctness claim depends on real InnoDB locking.
-- **MySQL 8.4, Redis 7.4, Apache Kafka 4.1 (KRaft)**: run locally in Docker Compose. Why each is used: see `docs/devlog/decisions/`.
+Inventory and booking talk over Kafka. Each saves its messages in the same MySQL transaction as the data change (a transactional outbox), so a crash can't lose one.
 
-## Setup
-Prerequisites: JDK 25 (with `JAVA_HOME` pointing to it) and Docker Desktop.
+Buyers can take up to 4 seats per event, and requests carry an idempotency key so retries are safe. Diagrams are in [docs/architecture.md](docs/architecture.md), and known gaps in [docs/known-limitations.md](docs/known-limitations.md). A job that fully compares Redis with MySQL, and dashboards, are planned.
 
-1. Check Java: `.\mvnw.cmd -v` (Windows) or `./mvnw -v` should show Java 25. If it complains about `JAVA_HOME`, see `docs/devlog/bugs/001-java-home-points-to-deleted-jdk.md`.
-2. Create your secrets file: copy `.env.example` to `.env` and choose passwords.
-3. Build the jar: `.\mvnw.cmd package -DskipTests` (Windows) or `./mvnw package -DskipTests`.
-4. Start everything: `docker compose up -d --build`, then `docker compose ps` should show mysql, redis and kafka as `healthy` and the four services `Up`. The databases are created only on an empty MySQL volume. If yours is older than `booking-service`, add its database once (your data stays): `docker compose exec mysql bash /docker-entrypoint-initdb.d/02-booking.sh`
-5. Try it:
-   ```
-   curl -X POST "localhost:8080/api/baseline/events/e1/seed?seats=10"          # returns seat ids
-   curl -X POST -H "X-User-Id: u1" -H "Idempotency-Key: k1" localhost:8080/api/baseline/events/e1/seats/<seatId>/purchase
-   curl localhost:8080/api/baseline/events/e1/stats                             # {"sold":1,"available":9,"oversold":0}
-   ```
+## Stack
 
-6. Try the booking saga:
-   ```
-   curl -X POST "localhost:8081/api/inventory/events/e1/seed?seats=10"        # returns seat ids
-   curl -X POST -H "X-User-Id: u1" -H "Idempotency-Key: k2" localhost:8081/api/inventory/events/e1/seats/<seatId>/hold
-   curl -H "X-User-Id: u1" localhost:8082/api/bookings/<orderRef>              # CONFIRMED after a few seconds
-   ```
+- Java 25 and Spring Boot 4.2: virtual threads handle many waiting requests cheaply.
+- MySQL 8.4: row locks and transactions make the final decision on every sale.
+- Redis 7.4: turns away most buyers before they compete for MySQL locks.
+- Kafka 4.1: keeps messages waiting while a service is down.
+- Spring Data JPA and Flyway: table mapping and versioned schema changes.
+- Testcontainers: tests run against real MySQL, Redis and Kafka, because the no-double-sale claim depends on real locking.
+- Maven Wrapper: everyone builds with the same Maven version.
 
-## API (baseline)
-| Request | Result |
-|---|---|
-| `POST /api/baseline/events/{eventId}/seats/{seatId}/purchase` with headers `X-User-Id`, `Idempotency-Key` | 200 sold · 409 `SEAT_TAKEN` / `LIMIT_EXCEEDED` · 404 unknown seat · 400 missing header · 422 key reused for a different request · 503 database busy |
-| `POST /api/baseline/events/{eventId}/seed?seats=N` | creates N seats (not available in the `prod` profile) |
-| `GET /api/baseline/events/{eventId}/stats` | `sold`, `available`, `oversold` (must be 0) |
+The reasoning behind each choice is in [docs/devlog/decisions](docs/devlog/decisions).
 
-## API (inventory)
-| Request | Result |
-|---|---|
-| `POST /api/inventory/events/{eventId}/seats/{seatId}/hold` with headers `X-User-Id`, `Idempotency-Key` | 200 held, 409 `TAKEN` / `LIMIT_EXCEEDED` / `IN_PROGRESS`, 404 unknown seat, 400 missing or invalid input, 422 key reused for a different request, 503 database busy |
-| `POST /api/inventory/events/{eventId}/seed?seats=N` | creates N seats (not available in the `prod` profile) |
-| `GET /api/inventory/events/{eventId}/stats` | `held` (Redis, includes sold seats), `sold`, `holdRows` (MySQL), `doubleHeld` (must be 0); not available in the `prod` profile |
+## Run it
 
-## API (booking)
-| Request | Result |
-|---|---|
-| `GET /api/bookings/{orderRef}` with header `X-User-Id` | 200 with `status`; 404 unknown order, another user's order, or not created yet (it appears shortly after the hold); 400 missing header |
+You need JDK 25 and Docker Desktop. On Windows, use `.\mvnw.cmd` instead of `./mvnw`.
 
-Status: `AUTHORIZING`, `CONFIRMING`, `CAPTURING` and `CANCELLING` are in progress. `CONFIRMED`, `DECLINED`, `CANCELLED` and `CAPTURE_FAILED` (needs a person) are final.
+1. Copy `.env.example` to `.env`, choose passwords, and set `ADMISSION_SECRET` to at least 32 random characters.
+2. Run `./mvnw package -DskipTests`. If it complains about `JAVA_HOME`, see [bug 001](docs/devlog/bugs/001-java-home-points-to-deleted-jdk.md).
+3. Run `docker compose up -d --build`.
 
-## Run tests
-`.\mvnw.cmd verify` (Windows) or `./mvnw verify`. Runs unit tests and the `*IT` integration tests; Docker must be running (Testcontainers starts MySQL, Redis and Kafka).
+If your MySQL volume is older than `booking-service`, create its database once. Your data stays:
 
-End-to-end: with the Compose stack running, `bash scripts/saga-smoke.sh` checks one paid order and one declined order. It restarts payment-service.
+```
+docker compose exec mysql bash /docker-entrypoint-initdb.d/02-booking.sh
+```
 
-CI: GitHub Actions (`.github/workflows/ci.yml`) runs `./mvnw -B verify`, builds the four Docker images, then boots the whole Compose stack from scratch and runs the saga check, on every push and pull request.
+Then buy a seat:
+
+```
+curl -X POST "localhost:8081/api/inventory/events/e1/seed?seats=10"     # returns seat ids
+curl -X POST -H "X-User-Id: u1" localhost:8084/api/queue/events/e1/join   # repeat until ADMITTED, then copy the token
+curl -X POST -H "X-User-Id: u1" -H "Idempotency-Key: k1" -H "X-Admission-Token: <token>" localhost:8081/api/inventory/events/e1/seats/<seatId>/hold
+curl -H "X-User-Id: u1" localhost:8082/api/bookings/<orderRef>          # CONFIRMED after a few seconds
+```
+
+## API
+
+Every request needs the header `X-User-Id`. Purchase and hold also need `Idempotency-Key`, and hold needs `X-Admission-Token`.
+
+| Request | Success | Errors |
+|---|---|---|
+| `POST /api/queue/events/{eventId}/join` | `WAITING` with your place, or `ADMITTED` with a token | 429 `RATE_LIMITED` |
+| `GET /api/queue/events/{eventId}/status` | the same, without joining | 404 `NOT_IN_QUEUE`, 429 `RATE_LIMITED` |
+| `POST /api/baseline/events/{eventId}/seats/{seatId}/purchase` | seat sold | 409 `SEAT_TAKEN`, `LIMIT_EXCEEDED` |
+| `POST /api/inventory/events/{eventId}/seats/{seatId}/hold` | seat held, returns `orderRef` | 403 `ADMISSION_REQUIRED`, 429 `RATE_LIMITED`, 409 `TAKEN`, `LIMIT_EXCEEDED`, `IN_PROGRESS` |
+| `GET /api/bookings/{orderRef}` | order status | 404 if unknown, someone else's, or not created yet |
+
+Purchase and hold also return 400 for bad input, 404 for an unknown seat, 422 if a key is reused for a different request, and 503 when a data store is busy or down.
+
+An order ends as `CONFIRMED`, `DECLINED`, `CANCELLED` or `CAPTURE_FAILED` (seat sold but payment not taken, so a person has to look). Any other status means it is still in progress.
+
+For testing, both seat services have `POST .../events/{eventId}/seed?seats=N` and `GET .../events/{eventId}/stats`. In the stats, `oversold` and `doubleHeld` must always be 0. The `prod` profile turns these off, except the baseline stats.
+
+## Tests
+
+`./mvnw verify` runs the unit and integration tests. Docker must be running.
+
+`bash scripts/saga-smoke.sh` checks the running stack: no seat without a token, one paid order and one declined order. It restarts `payment-service`.
+
+GitHub Actions runs both on every push and pull request.
 
 ## Load test
-k6 (Docker) flash-sale script: see `loadtest/README.md`. Same load on both services, one laptop, 2026-12-24, two runs each:
 
-| | MySQL locks (purchase) | Redis claim (hold) |
+Same k6 load on both designs, two runs each, on one laptop (2026-12-24):
+
+| | MySQL locks (purchase) | Redis (hold) |
 |---|---|---|
 | Seats sold or held twice | 0 | 0 |
 | 503 responses | 71% | 0% |
 | p99 latency | 3.79s / 4.45s | 477ms / 294ms |
 
-A hold does less work than a purchase, so read this as "how each design handles the rush for seats". Full numbers and caveats: `docs/metrics.md`.
+A hold does less work than a purchase, so this compares how each design copes with the rush, and says nothing about the speed of a full order. Full numbers are in [docs/metrics.md](docs/metrics.md), and instructions in [loadtest/README.md](loadtest/README.md).
 
 ## Project log
-Decisions, bugs and learnings are recorded in `docs/devlog/` (index: `docs/devlog/README.md`).
+
+Decisions, bugs and lessons are in [docs/devlog](docs/devlog/README.md).
