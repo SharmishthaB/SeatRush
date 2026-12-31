@@ -123,3 +123,8 @@
 - **Q: A buyer copies their token to a friend. What happens?** A: It only works with the buyer's own user ID and event. There is no login, so the friend could also send that user ID, but both would share one 4-seat limit and one request limit.
 - **Q: How would you change the secret without breaking the sale?** A: Not supported yet: tokens signed with the old secret would stop working. The usual way is to accept the old and new secrets for 5 minutes, the longest a token lives, and sign only with the new one.
 - **Q: What if Redis is down when the limiter runs?** A: The check fails, so the request is refused rather than let through. That costs nothing extra, because holds and the queue need Redis anyway.
+
+## M5 Task 3: waiting room service
+- **Q: Why not a Redis list or sorted set of waiting buyers?** A: Finding your place in a list means searching it. With a counter, your place is one subtraction, however long the queue is (decision 026).
+- **Q: What if a buyer closes the tab?** A: Their turn passes unused, so fewer than 100 per second may really enter. I accept that: letting in too few is safe, and guessing who left could let in too many.
+- **Q: What if you run two copies of this service?** A: It should work, because all state is in Redis, each step is one script, and the time comes from Redis's clock. I have only run one copy.

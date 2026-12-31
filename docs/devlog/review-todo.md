@@ -62,3 +62,9 @@ Code I still need to read and be able to explain. Claude adds items after each t
 - [ ] `AdmissionTokens.subject`: what could go wrong without encoding the IDs.
 - [ ] `redis/rate-limit.lua`: why it is a script, and why only the first request sets the expiry.
 - [ ] `AdmissionTokensTest.formatIsStable`: why the expected signature came from `openssl`.
+
+## M5 Task 3: waiting room service
+- [ ] `redis/queue.lua`: work through one example by hand: rate 100, 812 waiting, 2 seconds pass.
+- [ ] `queue.lua`: why unused turns are dropped but part of a turn is kept.
+- [ ] `queue.lua`: why polling extends a waiting ticket but not an admitted one.
+- [ ] `QueueController.check`: why `}` is refused (bug 025), and why the limit counts IP addresses.

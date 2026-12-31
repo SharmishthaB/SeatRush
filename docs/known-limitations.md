@@ -27,3 +27,8 @@ Honest list of shortcuts, gaps, and what I would do next.
 
 ## All services
 - **Virtual threads can still hang a service.** Java can't free a carrier thread while it loads a class (JDK-8371045). It hung inventory-service on 1 CPU (bug 020). 16 carriers make it much less likely, not impossible. Next: remove the flag once Java fixes it, or restart a service automatically. Compose only marks it `unhealthy`.
+
+## Waiting room (M5, in progress)
+- **Inventory doesn't check the token yet.** Until M5 Task 4, buyers can still hold seats without queueing.
+- **Any event ID gets a queue.** The waiting room has no list of concerts, so made-up events fill Redis until their keys expire (24 hours for a queue, 1 hour for a waiting ticket). The limit per IP address slows this down.
+- **One person can queue under many names.** There is no login, so each user ID gets its own place.

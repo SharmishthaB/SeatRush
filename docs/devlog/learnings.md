@@ -71,3 +71,9 @@
 - **Check the signature before reading the content.** After that, the content is known to be ours, so parsing the expiry can't fail on hostile input.
 - **Test a signature against another tool.** The expected token in `formatIsStable` was signed with `openssl`. A test that signs and checks with the same class would also pass if both were wrong in the same way.
 - **A counter and its expiry belong in one script.** With two separate calls, a crash in between leaves a counter that never expires and blocks that user forever.
+
+## 2026-12-31: M5 Task 3, waiting room
+- **Work out progress from time instead of using a scheduled job.** Each request computes how far the queue has moved. No job can stop or run twice, and an unused queue costs nothing.
+- **Cap what builds up while nobody uses it.** Without the cap, one quiet hour at 100 per second would let 360,000 buyers in at once.
+- **Keep the remainder when rounding down.** 5ms at 300 per second is 1.5 turns. Dropping the half on every poll makes the queue slower the more people poll.
+- **A test can pass for the wrong reason.** `frequentPollingLosesNoTurns` passed even with that bug, because the time the test itself took added turns that hid the lost ones. Breaking the code on purpose showed it; now the test counts its own time.

@@ -143,21 +143,21 @@ end
 return {math.max(0, ticket - serving), redis.call('PEXPIRETIME', KEYS[2])}
 ```
 
-- [ ] **Step 1:** Write `WaitingRoomIT`. Tests move time by setting `updatedAt` in the queue hash back, not by sleeping. To stop real time from interfering, use rate 1/s unless the test names another:
+- [x] **Step 1:** Write `WaitingRoomIT`. Tests move time by setting `updatedAt` in the queue hash back, not by sleeping. To stop real time from interfering, use rate 1/s unless the test names another:
   - `placesFollowArrivalOrder`: three joins → positions 1, 2, 3.
   - `joiningAgainKeepsThePlace`: joining twice gives the same place, and the next user is right behind.
   - `parallelJoinsGetDifferentNumbers`: 1,000 parallel joins → the ticket keys hold 1,000 different numbers, 1 to 1,000.
   - `admitsAtTheSetRate`: rate 100, 1,000 joined, 1s passes → `serving` is 100, plus at most the real time the test took.
-  - `frequentPollingLosesNoTurns`: rate 300, 1,000 joined, then 100 steps of 10ms with a poll after each → `serving` is at least 299.
+  - `frequentPollingLosesNoTurns`: rate 300, 1,000 joined, then 200 steps of 5ms (1.5 turns) with a poll after each → at most 1 turn fewer than the exact time passed allows.
   - `quietTimeSavesUpNoTurns`: everyone admitted, 1h passes, 100 users join → positions 1 to 100.
   - `pollingDoesNotExtendAnAdmittedTicket`: two polls after admission → same `ticketExpiresAt`, at most 5 minutes ahead.
   - `expiredTicketRejoinsAtTheBack`: delete an admitted ticket key → status is empty; joining gives the last place.
   - `eventsHaveSeparateQueues`: 10 join event A, 1 joins event B → position 1 in B.
-- [ ] **Step 2:** Write `QueueApiIT` over HTTP: `waitingThenAdmittedWithValidToken` (token passes `AdmissionTokens.isValid`, `expiresAt` equals the ticket's expiry), `statusWithoutTicketIs404`, `missingOrLongUserIs400`, `longEventIdIs400`, `frozenRedisReturns503Quickly` (pause the container as in `HoldApiIT`; answer in under 10s). `QueueRateLimitIT`, with `per-ip=3`: the 4th request gets 429, even with another user ID and a made-up `X-Forwarded-For`.
-- [ ] **Step 3:** `.\mvnw.cmd -B -pl waiting-room-service -am verify` → fails.
-- [ ] **Step 4:** Implement. Map Redis errors to 503 as in inventory's `ApiErrors`.
-- [ ] **Step 5:** Same command → passes. Then remove the `serving + turns >= issued` branch, watch `quietTimeSavesUpNoTurns` fail, and restore it.
-- [ ] **Step 6:** Log what the Lua script taught us in `learnings.md`. Ask to commit: `feat: waiting-room-service with a ticket counter`.
+- [x] **Step 2:** Write `QueueApiIT` over HTTP: `waitingThenAdmittedWithValidToken` (token passes `AdmissionTokens.isValid`, `expiresAt` equals the ticket's expiry), `statusWithoutTicketIs404`, `missingOrLongUserIs400`, `longEventIdIs400`, `ticketFromFakeEventCannotSkipTheQueue` (bug 025), `frozenRedisReturns503Quickly` (pause the container as in `HoldApiIT`; answer in under 10s). `QueueRateLimitIT`, with `per-ip=3`: the 4th request gets 429, even with another user ID and a made-up `X-Forwarded-For`.
+- [x] **Step 3:** `.\mvnw.cmd -B -pl waiting-room-service -am verify` → fails.
+- [x] **Step 4:** Implement. Map Redis errors to 503 as in inventory's `ApiErrors`.
+- [x] **Step 5:** Same command → passes. Then remove the `serving + turns >= issued` branch, watch `quietTimeSavesUpNoTurns` fail, and restore it.
+- [x] **Step 6:** Log what the Lua script taught us in `learnings.md`. Ask to commit: `feat: waiting-room-service with a ticket counter`.
 
 ### Task 4: Holds need a token, on the whole stack
 

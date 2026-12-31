@@ -57,6 +57,7 @@
 - [022: Seats stranded in Redis](bugs/022-seats-stranded-in-redis.md): held but never saved; a job frees them after about a minute.
 - [023: Payment worker hid some errors](bugs/023-payment-worker-hid-some-errors.md): `submit` swallowed them; now `execute`.
 - [024: Seat commands gave up too early](bugs/024-seat-commands-gave-up-too-early.md): retried for 5 minutes instead of 1.
+- [025: A made-up event could skip the queue](bugs/025-fake-event-skipped-the-queue.md): two inputs gave the same Redis key; `}` is refused in event IDs.
 
 ## Other
 - [review-todo.md](review-todo.md): code the owner still has to review.
