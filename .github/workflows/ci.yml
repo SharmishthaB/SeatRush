@@ -30,6 +30,7 @@ jobs:
       - name: Smoke test the Compose stack
         run: |
           cp .env.example .env
+          sed -i "s/^ADMISSION_SECRET=.*/ADMISSION_SECRET=$(openssl rand -hex 32)/" .env
           docker compose up -d --build --wait
           curl -sSf --retry 20 --retry-delay 3 --retry-all-errors localhost:8080/api/baseline/events/ci/stats
           curl -sSf --retry 20 --retry-delay 3 --retry-all-errors localhost:8081/api/inventory/events/ci/stats
