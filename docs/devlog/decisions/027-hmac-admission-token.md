@@ -1,0 +1,12 @@
+# 027: Admission token signed with HMAC, using only the JDK
+- Date: 2026-12-31
+- Status: Accepted (built)
+- Context: inventory-service must check that a buyer was admitted before it does any Redis or MySQL work.
+- Options considered:
+  - A. Small HMAC token (event, user, expiry, signature) with the JDK's own crypto. Pro: no lookup, no new library, every line can be explained. Con: we own the format and its tests, and a token can't be cancelled early.
+  - B. JWT library. Pro: standard format, well tested. Con: a new dependency, and most of its features would go unused.
+  - C. Random token stored in Redis. Pro: can be cancelled at any time. Con: every check, including rejecting queue-jumpers, needs a Redis call.
+- Decision: A (chosen by the user).
+- Why (trade-offs): rejecting queue-jumpers must be as cheap as possible. Tokens last at most 5 minutes, so not being able to cancel one matters little.
+- Consequences: both services share `ADMISSION_SECRET`, and won't start without it. If it leaks, it must be changed on both.
+- Interview angle: "The token is the event, user and expiry plus an HMAC signature. Inventory recomputes the signature, so checking takes no network call. JWT does the same job in a standard format, and I'd use it if other teams had to read the token."

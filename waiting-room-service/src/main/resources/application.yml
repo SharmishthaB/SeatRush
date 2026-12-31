@@ -1,0 +1,19 @@
+# The secret is NOT in this file. Set ADMISSION_SECRET (at least 32 bytes) and SPRING_DATA_REDIS_HOST as environment variables.
+server:
+  port: 8084
+spring:
+  application:
+    name: waiting-room-service
+  threads:
+    virtual:
+      enabled: true
+  data:
+    redis:
+      timeout: 2s # fail fast, as in inventory-service
+seatrush:
+  admission:
+    secret: ${ADMISSION_SECRET:}
+  queue:
+    admit-per-second: 100
+  rate-limit:
+    per-ip: 500 # requests per 10 seconds

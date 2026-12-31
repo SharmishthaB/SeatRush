@@ -1,0 +1,12 @@
+# 029: A small job frees stranded holds
+- Date: 2026-12-31
+- Status: Accepted
+- Context: a seat can be held in Redis with no MySQL row (bug 022). The full reconciler is planned for M6.
+- Options considered:
+  - A. A job that frees old Redis holds without a MySQL row. Pro: small, and covers every cause (timeout, crash, lost reply). Con: the seat stays blocked for about 60-90s, and the job reads every held or sold seat in Redis.
+  - B. Free the seat as soon as the claim times out. Pro: immediate. Con: unsafe, because a retry with the same key may have saved a real hold meanwhile.
+  - C. Wait for M6. Pro: no work now. Con: seats stay blocked for 5 minutes during the rush.
+- Decision: A. The user asked for the audit findings to be fixed; the job's design was my call.
+- Why (trade-offs): waiting 60s makes it very unlikely that a slow save is still on the way. If one is, two people could hold the seat, but only one can buy it, because the sale checks the order again.
+- Consequences: the buyer's own 4-seat count still includes the freed seat until its 5 minutes are over. M6 extends this job to other differences between Redis and MySQL.
+- Interview angle: "I don't try to undo a claim I'm unsure about. A job checks later, when the answer is clear, and the final sale is guarded separately, so a mistake there can't sell a seat twice."

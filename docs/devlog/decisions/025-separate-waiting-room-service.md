@@ -1,0 +1,12 @@
+# 025: Separate waiting-room service with a signed token
+- Date: 2026-12-31
+- Status: Accepted (built). The goal in the context below was replaced by decision 030; the choice of a separate service stands.
+- Context: M5 must show that a waiting room keeps seat holds working under a load that would otherwise overload inventory-service. Today anyone can call the hold endpoint directly.
+- Options considered:
+  - A. Separate `waiting-room-service`. Admitted buyers get a signed token, and inventory-service checks it. Pro: queue traffic can't use up inventory's threads or MySQL connections; the check needs no network call. Con: one more service and a shared secret.
+  - B. Gateway in front of everything. Pro: one entry point, and inventory can be hidden. Con: every hold takes an extra hop, and the gateway must survive the full rush itself.
+  - C. Inside inventory-service. Pro: least code, no shared secret. Con: polling by waiting buyers competes with the holds we want to protect.
+- Decision: A (chosen by the user).
+- Why (trade-offs): it separates the crowd from the seat work, which is what M5 has to prove. The price is one more service to run and explain.
+- Consequences: inventory-service must reject a missing, forged or expired token before touching MySQL or Redis. Direct calls without a token still reach it, so the cost of rejecting them must be measured. How the queue is stored: decision 026.
+- Interview angle: "The waiting room is a separate service so the crowd can't starve the seat work. Admission is proved by a signed, short-lived token that inventory verifies locally, so skipping the queue gets you a cheap rejection."

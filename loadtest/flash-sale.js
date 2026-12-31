@@ -4,6 +4,7 @@
 import http from 'k6/http';
 import { check } from 'k6';
 import { Counter } from 'k6/metrics';
+import { signToken } from './token.js';
 
 const SEATS = 500;
 const SERVICES = {
@@ -69,10 +70,13 @@ export default function (data) {
   const seatId = data.seatIds[Math.floor(Math.random() * data.seatIds.length)];
   // Unique per iteration: every request is a distinct buyer making a first attempt.
   const id = `${__VU}-${__ITER}-${Math.random().toString(36).slice(2)}`;
+  const headers = { 'X-User-Id': `user-${id}`, 'Idempotency-Key': `key-${id}` };
+  // Holds need an admission token since M5. The baseline has no waiting room.
+  if (SERVICE === 'inventory') headers['X-Admission-Token'] = signToken(data.eventId, `user-${id}`, Date.now() + 60000);
   const res = http.post(
     `${API}/events/${data.eventId}/seats/${seatId}/${target.action}`,
     null,
-    { headers: { 'X-User-Id': `user-${id}`, 'Idempotency-Key': `key-${id}` } },
+    { headers },
   );
   if (res.status === 200) ok.add(1);
   else if (res.status === 409) taken.add(1);

@@ -7,9 +7,12 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockingDetails;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +22,8 @@ import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -32,6 +37,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.testcontainers.containers.GenericContainer;
 
+import dev.seatrush.admission.AdmissionTokens;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -45,12 +51,13 @@ class HoldApiIT {
     @Autowired @Qualifier("redis") GenericContainer<?> redisContainer;
     @MockitoSpyBean HoldStore store; // real by default; one test makes it fail
     @MockitoSpyBean HoldRepository holds; // real by default; one test hides a saved row
+    @Autowired AdmissionTokens tokens;
     InventoryApi api;
     String eventId;
 
     @BeforeEach
     void setUp() {
-        api = new InventoryApi(port, json);
+        api = new InventoryApi(port, json, tokens);
         eventId = UUID.randomUUID().toString(); // fresh event per test = no shared state
     }
 
@@ -200,6 +207,30 @@ class HoldApiIT {
         assertThat(api.body(res).get("error").asString()).isEqualTo("TAKEN");
     }
 
+    /** Regression test for bug 021: most buyers in a rush want a taken seat, so they must not queue for a MySQL connection. */
+    @Test
+    void takenSeatIsRefusedWithoutAskingMySql() {
+        String seatId = api.seed(eventId, 1).getFirst();
+        api.hold(eventId, seatId, "user-1", key("k1"));
+
+        assertThat(api.hold(eventId, seatId, "user-2", key("k2")).statusCode()).isEqualTo(409);
+
+        verify(holds, never()).findByIdempotencyKey(key("k2"));
+    }
+
+    @Test
+    void retryAfterSomeoneElseTookTheSeatIsTaken() {
+        String seatId = api.seed(eventId, 1).getFirst();
+        String orderRef = api.body(api.hold(eventId, seatId, "user-1", key("k1"))).get("orderRef").asString();
+        redis.release(eventId, seatId, "user-1", orderRef); // as if the hold had expired
+        api.hold(eventId, seatId, "user-2", key("k2"));
+
+        var retry = api.hold(eventId, seatId, "user-1", key("k1"));
+
+        assertThat(retry.statusCode()).isEqualTo(409);
+        assertThat(api.body(retry).get("error").asString()).isEqualTo("TAKEN");
+    }
+
     @Test
     void fifthSeatReturns409LimitExceeded() {
         List<String> seats = api.seed(eventId, 5);
@@ -291,5 +322,52 @@ class HoldApiIT {
         } finally {
             docker.unpauseContainerCmd(redisContainer.getContainerId()).exec();
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"none", "broken", "expired", "other user", "other event"})
+    void badTokenIs403AndTouchesNothing(String kind) {
+        String seatId = api.seed(eventId, 1).getFirst();
+        Instant later = Instant.now().plusSeconds(60);
+        String token = switch (kind) {
+            case "none" -> null;
+            case "broken" -> "not.a.real.token";
+            case "expired" -> tokens.issue(eventId, "user-1", Instant.now().minusSeconds(1));
+            case "other user" -> tokens.issue(eventId, "user-2", later);
+            default -> tokens.issue("other-event", "user-1", later);
+        };
+
+        var res = api.holdWithToken(eventId, seatId, "user-1", key("k1"), token);
+
+        assertThat(res.statusCode()).as(res.body()).isEqualTo(403);
+        assertThat(res.body()).contains("ADMISSION_REQUIRED");
+        verify(holds, never()).findByIdempotencyKey(anyString());
+        assertThat(api.hold(eventId, seatId, "user-2", key("k2")).statusCode()).isEqualTo(200); // the seat is still free
+    }
+
+    /** Redis can't answer here, so a 403 proves that the token is checked first. */
+    @Test
+    void badTokenIs403EvenWhenRedisIsFrozen() {
+        String seatId = api.seed(eventId, 1).getFirst();
+        var docker = redisContainer.getDockerClient();
+        docker.pauseContainerCmd(redisContainer.getContainerId()).exec();
+        try {
+            assertThat(api.holdWithToken(eventId, seatId, "user-1", key("k1"), null).statusCode()).isEqualTo(403);
+        } finally {
+            docker.unpauseContainerCmd(redisContainer.getContainerId()).exec();
+        }
+    }
+
+    @Test
+    void eleventhHoldInTenSecondsIs429() {
+        String seatId = api.seed(eventId, 1).getFirst();
+        for (int i = 0; i < 10; i++) {
+            assertThat(api.hold(eventId, seatId, "user-1", key("k1")).statusCode()).isEqualTo(200);
+        }
+
+        var res = api.hold(eventId, seatId, "user-1", key("k1"));
+        assertThat(res.statusCode()).isEqualTo(429);
+        assertThat(res.body()).contains("RATE_LIMITED");
+        assertThat(api.hold(eventId, seatId, "user-2", key("k2")).statusCode()).isEqualTo(409);
     }
 }

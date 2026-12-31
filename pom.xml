@@ -26,9 +26,11 @@
 
     <modules>
         <module>common</module>
+        <module>admission</module>
         <module>baseline-service</module>
         <module>inventory-service</module>
         <module>payment-service</module>
+        <module>waiting-room-service</module>
         <module>booking-service</module>
     </modules>
 </project>

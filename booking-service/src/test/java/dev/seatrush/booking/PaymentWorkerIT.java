@@ -29,10 +29,13 @@ import com.zaxxer.hikari.HikariDataSource;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -258,6 +261,18 @@ class PaymentWorkerIT {
         worker.runOnce();
         assertThat(status()).isEqualTo(CONFIRMING);
         assertThat(orders.findById(broken).orElseThrow().getStatus()).isEqualTo(AUTHORIZING);
+    }
+
+    /** Regression test for bug 023: anything handle() doesn't catch must still show up in the log. */
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void errorThatEscapesTheHandlerIsPrinted(CapturedOutput output) throws InterruptedException {
+        orderIn(AUTHORIZING);
+        when(payments.authorize(orderRef)).thenThrow(new StackOverflowError("simulated escape"));
+        worker.runOnce();
+        // Java prints it just after runOnce() returns, so give it a moment.
+        for (int i = 0; i < 50 && !output.getAll().contains("simulated escape"); i++) Thread.sleep(100);
+        assertThat(output).contains("simulated escape");
     }
 
     @Test

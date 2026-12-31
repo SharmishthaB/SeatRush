@@ -1,6 +1,14 @@
 # Local infrastructure for SeatRush. Start: docker compose up -d   Stop: docker compose down
 # Values like ${MYSQL_PASSWORD} come from the .env file next to this one (copy .env.example).
 # Ports are bound to 127.0.0.1, so only this machine can reach them (Redis and Kafka have no password).
+# Any HTTP answer counts, even a 404: it proves the service still handles requests. A frozen one looks "running"
+# without this (bug 020). Uses bash because the Java image has no curl. Compose shows "unhealthy" but doesn't restart it.
+x-answers-http: &answers-http
+  interval: 10s
+  timeout: 5s
+  retries: 3
+  start_period: 60s
+
 services:
   mysql:
     image: mysql:8.4
@@ -61,6 +69,9 @@ services:
     build: ./baseline-service
     ports:
       - "127.0.0.1:8080:8080"
+    healthcheck:
+      <<: *answers-http
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3; head -c 4 <&3 | grep -q HTTP"]
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/seatrush
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:?set MYSQL_USER in .env}
@@ -74,11 +85,15 @@ services:
     build: ./inventory-service
     ports:
       - "127.0.0.1:8081:8081"
+    healthcheck:
+      <<: *answers-http
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081; printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3; head -c 4 <&3 | grep -q HTTP"]
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/seatrush_inventory
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:?set MYSQL_USER in .env}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
       SPRING_DATA_REDIS_HOST: redis
+      ADMISSION_SECRET: ${ADMISSION_SECRET:?set ADMISSION_SECRET in .env}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
     depends_on:
       mysql:
@@ -88,11 +103,31 @@ services:
       kafka:
         condition: service_healthy
 
+  waiting-room-service:
+    # Lets buyers into the sale in arrival order. Signs tokens that inventory-service checks, so both need the same secret.
+    build: ./waiting-room-service
+    ports:
+      - "127.0.0.1:8084:8084"
+    healthcheck:
+      <<: *answers-http
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8084; printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3; head -c 4 <&3 | grep -q HTTP"]
+    environment:
+      SPRING_DATA_REDIS_HOST: redis
+      ADMISSION_SECRET: ${ADMISSION_SECRET:?set ADMISSION_SECRET in .env}
+      SEATRUSH_QUEUE_ADMIT_PER_SECOND: ${ADMIT_PER_SECOND:-100}
+      SEATRUSH_RATE_LIMIT_PER_IP: ${RATE_LIMIT_PER_IP:-500}   # per 10 seconds; raised for load tests
+    depends_on:
+      redis:
+        condition: service_healthy
+
   payment-service:
     # Mock payment gateway. Forgets all payments when it restarts.
     build: ./payment-service
     ports:
       - "127.0.0.1:8083:8083"
+    healthcheck:
+      <<: *answers-http
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8083; printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3; head -c 4 <&3 | grep -q HTTP"]
     environment:
       SEATRUSH_PAYMENT_DECLINE_RATE: ${PAYMENT_DECLINE_RATE:-0}   # e.g. 0.3 declines about 30%
 
@@ -101,6 +136,9 @@ services:
     build: ./booking-service
     ports:
       - "127.0.0.1:8082:8082"
+    healthcheck:
+      <<: *answers-http
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8082; printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3; head -c 4 <&3 | grep -q HTTP"]
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/seatrush_booking
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:?set MYSQL_USER in .env}

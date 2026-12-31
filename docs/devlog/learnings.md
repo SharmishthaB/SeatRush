@@ -60,3 +60,38 @@
 - 2026-12-30: **SKIP LOCKED and sorting** (gotcha): InnoDB locks the rows it reads, not the rows it returns. If MySQL has to sort before `LIMIT` ("Using filesort" in `EXPLAIN`), one worker locks every matching row and the others get nothing.
 - 2026-12-30: **FORCE INDEX**: tells MySQL to use the named index instead of choosing by estimated cost. Useful when correctness or locking depends on the index, not only speed.
 - 2026-12-30: **Scheduled jobs share a thread** (gotcha): with virtual threads on, Spring runs all `fixedDelay` jobs on one thread, so a slow job delays the others.
+
+## 2026-12-31: M5 load tests
+- **Warm up before measuring.** A Java service is slow just after it starts, probably because the JVM (the program that runs Java) is still compiling the busiest code. The same 5,000-buyer test went from 30% errors to none within three runs, with no code change. A "before" measured cold and an "after" measured warm would have made the waiting room look good for the wrong reason.
+- **Check the laptop's power first.** On battery, at about half CPU speed, the hold test returned thousands of 503s. On mains power, with other apps closed, it returned none.
+- **Virtual threads can still deadlock on Java 25.** Virtual threads take turns on a few real "carrier" threads, by default one per CPU. A virtual thread that has to wait normally gives up its carrier. While it is loading a class it can't (this is called pinning). On 1 CPU, two pinned threads were enough to hang inventory-service. Known Java issue: JDK-8371045.
+
+## 2026-12-31: M5 Task 2, token and rate limit
+- **HMAC:** a hash that also needs a secret key. It proves who made the text and that nobody changed it. It doesn't hide the text, so a token must never contain secrets.
+- **Check the signature before reading the content.** After that, the content is known to be ours, so parsing the expiry can't fail on hostile input.
+- **Test a signature against another tool.** The expected token in `formatIsStable` was signed with `openssl`. A test that signs and checks with the same class would also pass if both were wrong in the same way.
+- **A counter and its expiry belong in one script.** With two separate calls, a crash in between leaves a counter that never expires and blocks that user forever.
+
+## 2026-12-31: M5 Task 3, waiting room
+- **Work out progress from time instead of using a scheduled job.** Each request computes how far the queue has moved. No job can stop or run twice, and an unused queue costs nothing.
+- **Cap what builds up while nobody uses it.** Without the cap, one quiet hour at 100 per second would let 360,000 buyers in at once.
+- **Keep the remainder when rounding down.** 5ms at 300 per second is 1.5 turns. Dropping the half on every poll makes the queue slower the more people poll.
+- **A test can pass for the wrong reason.** `frequentPollingLosesNoTurns` passed even with that bug, because the time the test itself took added turns that hid the lost ones. Breaking the code on purpose showed it; now the test counts its own time.
+
+## 2026-12-31: M5 Task 4, holds need a token
+- **Put the cheapest check first.** The token check needs no network call, so refusing a crowd without tokens costs almost nothing.
+- **Prove an order by breaking the later step.** With Redis frozen, a missing token still gives 403. That is only possible if the token is checked before Redis.
+- **403 or 429?** 403 means "you may not do this", so trying again won't help until you have queued. 429 means "you may, but not this often", so waiting is enough.
+
+## 2026-12-31: M5 Task 5, measuring fairness
+- **Measure the thing itself, not everything around it.** "Extra wait" includes polling, slow replies and a busy laptop. Asking "was anyone told to wait after their turn?" tests only the queue.
+- **Don't move a limit because a test failed.** Find out what the number contains first. Then changing the check is a reasoned decision that can be explained.
+- **A test that should fail must fail clearly.** With 1,000 buyers in 10s no queue built up, so a wrong rate showed only -203ms. With 1,000 in 2s it showed -7.9s.
+- **Time-based turns keep running during an outage.** Nobody loses their place, but the people whose turn passed all come in together.
+- **Splitting a check can hide a problem.** The new fairness check passed a cold-start run in which buyers got in a median of 7.5s late. It only asks if the queue's answers were right, so the delay must always be reported next to it.
+
+## 2026-12-31: M5 final review
+- **A load test only covers the behaviour you wrote into it.** All our buyers kept polling, so it could never show what happens when they stay away and come back together (bug 026).
+- **Compare old and new under the same conditions.** Numbers from an earlier session are not a fair "before". Same start, same warm-ups, then compare.
+- **Repeat before you claim.** Five runs suggested "at most 1,170 in 10s". Five more gave up to 1,417.
+- **An example secret must not work.** If the placeholder is long enough to be accepted, someone will run with it.

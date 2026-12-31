@@ -1,0 +1,5 @@
+# CPU limit for crowd.js, so inventory-service (not k6) is the bottleneck. queue.js is measured without it.
+# Use: docker compose -f docker-compose.yml -f loadtest/limits.yml up -d
+services:
+  inventory-service:
+    cpus: ${INVENTORY_CPUS:-1}

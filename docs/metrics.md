@@ -100,3 +100,173 @@ Not a speed test. It counts the rows one worker's claim locks, and what a second
 | One status, without `FORCE INDEX` | 10,000 / 10,000 | 50 | 50 |
 
 One run each. `FORCE INDEX` was added afterwards because the 60-order integration test still failed without it.
+
+## M5 premise check: where do holds break? (not usable as a baseline)
+
+**The laptop was on battery during the last run, so don't compare these numbers with M3.** Repeated on mains power in the next section.
+
+- **Date:** 2026-12-31
+- **Command:** `docker run --rm --name k6probe --network seatrush_default -e SERVICE=inventory -e PEAK_RATE=<rate> -v "<repo>/loadtest:/scripts" grafana/k6 run --quiet /scripts/flash-sale.js`
+- **Machine:** same laptop, Docker version and VM size (4 CPUs) as the M2 section. Checked during run 4: battery discharging at 28%, CPU at about 53% of its rated speed. Power state was not checked during runs 1-3.
+- **System under test:** the existing M4 images, one instance each. Everything ran in Docker except baseline-service, which was stopped. Run 1 was on a freshly started JVM.
+
+| Run | Peak rate asked for | Requests completed | Average req/s | 200 / 409 / 503 | p50 | p99 | Dropped iterations |
+|---|---|---|---|---|---|---|---|
+| 1 | 5,000 | 42,990 | 643 | 500 / 33,521 / 8,967 | 3.38s | 27.56s | 106,982 |
+| 2 | 10,000 | 68,743 | 1,065 | 500 / 64,668 / 3,573 | 1.37s | 4.93s | 230,773 |
+| 3 | 20,000 | 68,757 | 1,095 | 500 / 63,379 / 4,876 | 1.11s | 4.32s | 435,836 |
+| 4 | 5,000 | 64,435 | 1,024 | 500 / 60,532 / 3,401 | 646ms | 3.96s | 79,221 |
+
+Every run held exactly 500 seats, with doubleHeld 0. The 2 extra requests per run are the seeding and stats calls.
+
+- **Seen in the log:** 503s from requests that waited over 2s for one of the 20 MySQL connections (one line shows 847 waiting). Some Redis commands also passed their 2s timeout. The split between the two was not counted per request.
+- **Suspected, not proven:** the slowdown against M3 (0% 503s at the same peak rate) comes from battery power. The mains runs below had no 503s at the same rate, so M4's code is not the cause. Other apps were also closed before those runs, so battery alone is not proven.
+
+## M5 premise check, repeated on mains power
+
+- **Date:** 2026-12-31, 5 runs, one after another
+- **Command, machine, system under test:** as in the section above, but on mains power (battery at 26-36% and charging) with heavy apps closed. CPU speed during the runs: 69-90% of rated. Runs 1 and 5 started on a fresh JVM.
+- **Run 5 only:** `docker update --cpus 1` on inventory-service, then a container restart. The limit was removed afterwards.
+
+| Run | Peak rate asked for | Inventory CPUs | Requests completed | Average req/s | 200 / 409 / 503 / other | p50 | p99 | Dropped iterations |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 5,000 | no limit (VM has 4) | 147,683 | 2,407 | 500 / 147,181 / 0 / 0 | 9ms | 638ms | 2,290 |
+| 2 | 10,000 | no limit | 222,362 | 3,669 | 500 / 221,860 / 0 / 0 | 53ms | 1.08s | 75,232 |
+| 3 | 10,000 | no limit | 213,889 | 3,528 | 500 / 213,387 / 0 / 0 | 67ms | 862ms | 85,337 |
+| 4 | 20,000 | no limit | 174,162 | 2,818 | 500 / 170,680 / 2,980 / 0 | 183ms | 4.45s | 405,731 |
+| 5 | 5,000 | 1 | 26,591 | 376 | 481 / 13,125 / 12,944 / 39 | 9.06s | 22.28s | 123,383 |
+
+- **No seat was held twice** in any run (doubleHeld 0).
+- **Without a CPU limit, k6 gets in the way.** It used about 0.9-1.5 of the VM's 4 CPUs in runs 2-4, so run 4's 503s can't be blamed on inventory-service alone.
+- **Run 5 mixes two causes: 1 CPU and a cold start.** The container had just restarted. The next section shows that a warm service on 1 CPU copes with much more.
+- **With 1 CPU, inventory-service is the bottleneck.** It sat at 96-101% of its CPU. k6 exited 99, because 19 of the 500 seats were held in Redis with no hold row in MySQL. They were still missing about 17s after the last row was saved, so nobody could buy them until the 5-minute TTL. Suspected cause: the 2s Redis timeout, where Redis makes the claim but the reply comes too late.
+- 503 reasons in run 5's log: 10,694 waiting for a MySQL connection, 2,250 Redis timeouts.
+- One run each, except the 10,000 rate.
+
+## M5 Task 1: does a one-try crowd overload holds?
+
+**No, not once the service is warm.** The planned "before" load is too light.
+
+- **Date:** 2026-12-31, 9 runs, one after another
+- **Command:** `docker run --rm --name k6probe --network seatrush_default -e BUYERS=<n> -e ARRIVAL_SECONDS=<s> -v "<repo>/loadtest:/scripts" grafana/k6 run --quiet /scripts/crowd.js`
+- **Load:** buyers arrive at a constant rate; each tries one hold on a random seat out of 500.
+- **System under test:** M4 images, inventory-service limited to 1 CPU with `loadtest/limits.yml`. It was started fresh before the warm-up and not restarted between runs.
+- **Machine:** same laptop, Docker version and VM as the M2 section, on mains power (56-60%, charging). CPU speed was 53-86% of rated when checked. Free RAM fell to about 0.8-1.2 GB, which may have affected some runs.
+
+| Order | Buyers / arrival time | 200 / 409 / 503 | Hold p50 | Hold p99 | Last successful hold |
+|---|---|---|---|---|---|
+| 1 (warm-up) | 1,000 / 10s | 438 / 564 / 0 | 1.14s | 3.81s | 10.2s |
+| 2 | 5,000 / 10s | 500 / 3,012 / 1,489 | 3.73s | 6.71s | 12.8s |
+| 3 | 5,000 / 10s | 500 / 4,500 / 0 | 765ms | 2.30s | 7.1s |
+| 4 | 5,000 / 10s | 500 / 4,501 / 0 | 36ms | 237ms | 8.1s |
+| 5 | 5,000 / 5s | 500 / 4,501 / 0 | 688ms | 1.45s | 5.1s |
+| 6 | 5,000 / 5s | 500 / 4,436 / 0 | 76ms | 335ms | 2.8s |
+| 7 | 5,000 / 5s | 500 / 4,500 / 0 | 2.21s | 3.25s | 8.1s |
+| 8 | 10,000 / 10s | 500 / 9,388 / 0 | 6.29s | 8.78s | 3.5s |
+| 9 | 10,000 / 10s | 500 / 9,501 / 0 | 156ms | 1.81s | 5.0s |
+
+- doubleHeld was 0 and no seat was stranded in any run.
+- Only run 2 returned 503s. The same load got faster from run 2 to run 4. Suspected cause: the JVM compiling its code after the start.
+- Runs 5-9 swing a lot (p99 335ms to 8.78s). Cause not found.
+- Run 8 reached k6's limit of 5,000 requests in flight and dropped 113 buyers. Run 6 completed 4,936 buyers with no dropped-buyer count reported; reason not checked.
+- Run 1 sent only 1,002 requests for 500 random seats, so 62 seats got no buyer.
+
+## M5 Task 1: buyers who retry (stopped by a hang, no usable result)
+
+- **Date:** 2026-12-31
+- **Command:** as in the section above, without `ARRIVAL_SECONDS` and `BUYERS`: 5,000 buyers in 10s, each trying up to 10 random seats, 1s apart. Same machine and 1 CPU limit, on mains power, about 2.6 GB RAM free.
+- **Plan:** two discarded warm-ups, then three measured runs. Only the first warm-up ran, on a freshly started service: 46,526 holds tried, 401 / 24,226 / 17,470 / 4,429 for 200 / 409 / 503 / other. 4,110 buyers got no seat.
+- **Then inventory-service stopped answering and did not recover** in the 7 minutes before it was stopped. The other four runs failed in setup. Its last log line was 91s after the start, during the first run.
+- **State while hung:** 0.2% CPU, no OutOfMemoryError, all 20 MySQL connections marked in use but idle in MySQL.
+- **Cause (from thread dumps 36s apart):** both threads that run virtual threads were stuck in the same place: loading a class while waiting for the lock on the app's jar file. The thread holding that lock isn't in the dump. Suspected: it is a virtual thread waiting for one of those two to become free, which is a deadlock.
+
+## Bug 020: cold-start crowd, before and after 16 carriers
+
+- **Date:** 2026-12-31. Same machine, crowd (5,000 buyers in 10s, up to 10 tries) and 1 CPU limit as the section above; mains power.
+- **Method:** a one-off script (not in the repository) restarts inventory-service, runs `crowd.js`, stops k6 after about 90s, waits 10s, then calls the stats endpoint three times.
+
+| Run | Answers afterwards | 200 / 409 / 503 | Hold p50 / p99 | Stranded seats |
+|---|---|---|---|---|
+| Old setting 1 | yes | 310 / 29,279 / 17,906 | 5.18s / 17.07s | 190 |
+| Old setting 2 | yes | 469 / 34,815 / 11,031 | 4.88s / 22.07s | 31 |
+| Old setting 3 | **no, hung** | no result | no result | not measured |
+| 16 carriers 1 | yes | 430 / 41,167 / 2,058 | 1.10s / 44.29s | 70 |
+| 16 carriers 2 | yes | 500 / 40,126 / 2,241 | 1.19s / 45.78s | 0 |
+| 16 carriers 3 | yes | 500 / 41,494 / 2,255 | 1.09s / 46.58s | 0 |
+
+- The hung run had the same two threads waiting for the jar file's lock as the first hang.
+- With 16 carriers there were fewer 503s but a longer worst case (p99). All three of those runs were cut off at 90s, so their counts are incomplete.
+- Three runs per setting are too few to prove the hang is gone. These are cold-start numbers, not the M5 "before" result.
+
+## M5 Task 1: overload check after the audit fixes (failed)
+
+**A warm inventory-service on 1 CPU is not overloaded by 5,000 retrying buyers.** The check needed at least 10% 503s or a p99 over 2s in all three measured runs. None had either.
+
+- **Date:** 2026-12-31
+- **Command:** `docker run --rm --name k6probe --network seatrush_default -v "<repo>/loadtest:/scripts" grafana/k6 run --quiet /scripts/crowd.js` (5,000 buyers in 10s, up to 10 tries each, 1s apart)
+- **System under test:** uncommitted code on `m5-waiting-room` with the fixes for bugs 020-024; inventory-service limited to 1 CPU; baseline-service stopped.
+- **Machine:** same laptop, Docker version and VM as the M2 section, mains power, CPU speed 75-85% of rated. Free RAM was only 0.4-0.6 GB from the second run on.
+
+| Run | 200 / 409 / 503 | Average req/s | Hold p50 | Hold p99 | Stranded |
+|---|---|---|---|---|---|
+| Warm-up 1 (after a cold start and a smoke test) | 500 / 44,423 / 1,485 | 767 | 282ms | 30.05s | 0 |
+| Warm-up 2 | 500 / 45,068 / 22 | 1,328 | 272ms | 7.85s | 0 |
+| Measured 1 | 500 / 45,036 / 0 | 2,071 | 71ms | 503ms | 0 |
+| Measured 2 | 500 / 45,048 / 0 | 2,096 | 48ms | 739ms | 0 |
+| Measured 3 | 500 / 45,058 / 0 | 2,213 | 47ms | 368ms | 0 |
+
+- doubleHeld was 0 in every run, and all 500 seats were held within about 4s in the measured runs.
+- **The effect of the bug 021 fix alone is not measured.** This crowd was never run against the old code on a warm service.
+
+## M5 Task 5: waiting room fairness (one of the five original claims failed)
+
+**Nobody got in early, refreshing didn't change anyone's place, and nobody held a seat without queueing. But a few buyers noticed their turn more than 3s late, which was our limit.**
+
+- **Date:** 2026-12-31
+- **Command:** `docker run --rm --name k6probe --network seatrush_default --env-file .env -v "<repo>/loadtest:/scripts" grafana/k6 run --quiet /scripts/queue.js` (5,000 buyers join within 10s, 2% of them ask every 0.2s instead of every 2s, plus 200 queue-jumpers per second; 100 admitted per second)
+- **System under test:** commit `848567a` plus the uncommitted load test scripts; no CPU limits; `RATE_LIMIT_PER_IP=1000000`; baseline-service stopped.
+- **Machine:** same laptop, Docker version and VM as the M2 section, mains power, CPU speed 62-83% of rated, free RAM 1.0-2.7 GB.
+- **Extra wait** = real wait - place / rate.
+
+| Run | Extra wait, normal: min / p50 / p99 / max | Extra wait, refreshers: min / p50 / max | Most let in within 10s | Queue-jumpers refused | Poll p99 |
+|---|---|---|---|---|---|
+| Warm-up (cold service) | 14ms / 2.32s / 6.76s / 8.83s | 20ms / 1.16s / 5.96s | 1,423 | 8,456 of 8,456 | 4.56s |
+| 1 | 7ms / 1.26s / 2.75s / **3.38s** | 4ms / 204ms / 1.04s | 1,115 | 9,889 of 9,889 | 510ms |
+| 2 | 15ms / 1.28s / 2.68s / **3.62s** | 24ms / 249ms / 1.08s | 1,163 | 9,793 of 9,793 | 653ms |
+| 3 | 2ms / 1.10s / 2.36s / **4.36s** | -2ms / 151ms / 2.36s | 1,161 | 10,001 of 10,001 | 318ms |
+| 4 | 9ms / 1.21s / 2.74s / **3.88s** | 16ms / 191ms / 2.71s | 1,157 | 10,000 of 10,000 | 436ms |
+| Warm-up 2 (cold service) | 979ms / 7.54s / 19.00s / 21.36s | 1.03s / 6.83s / 16.02s | 1,713 | 9,428 of 9,428 | 12.17s |
+| 5 | 11ms / 1.70s / 4.42s / **5.67s** | 48ms / 795ms / 3.40s | 1,170 | 10,001 of 10,001 | 1.19s |
+| Original limit | min above -0.1s, max below 3s | the same | 1,200 | all | - |
+
+- **The failed claim:** in runs 3 and 4, 48 of 10,002 buyers got in more than 3s after their turn (not counted in runs 1 and 2).
+- **The queue itself was not late.** Runs 3 and 4 also measured every "wait" answer against the buyer's turn. The latest one was asked for 4ms *before* the turn was due, so nobody was told to wait after their turn.
+- **Suspected cause: the busy laptop.** All 48 were let in during the first 9s, while everybody was joining. Around then there were gaps of up to 0.9s without any admission. We did not find out whether k6, Docker or the services paused.
+- Runs 1 and 2 used 100 k6 users for the queue-jumpers, which was too few (111 and 208 dropped requests). Runs 3 and 4 used 400 and dropped none.
+- In every run all buyers were let in, nobody was rate-limited, all 500 seats were held and doubleHeld was 0.
+- **The test can fail:** with `RATE=50` while the service let in 100 per second (1,000 buyers in 2s), extra wait fell to -7.9s.
+
+**After the check was changed (decision 031):** warm-up 2 and run 5 were made with the new check, "nobody is told to wait after their turn", instead of the 3s limit. Both passed it (latest "wait" answer: 67ms and 9ms before the turn). By the old limit both would have failed: 4,381 of 5,000 and 308 of 4,999 buyers were over 3s late.
+
+- **"Pass" means fair, not fast.** After a cold start the service answered correctly but slowly, and buyers got in a median of 7.5s late.
+- Run 5 followed one warm-up after a restart of the stack; runs 1-4 came later in one longer session. Suspected: the service was not fully warm yet.
+
+**Restart check:** waiting-room-service restarted about 23s into a run and was away for about 11s. Nobody got in early (minimum -3ms), nobody lost their place, and all 5,001 buyers got in, up to 18.1s late. There were 18,017 failed requests during the gap. Because turns kept passing, **2,405 buyers got in within 10s afterwards**, about twice the normal limit.
+
+### After the audit fix (bug 026), same day
+
+Same command, machine and settings as above. The first measured run with the fix was worse than runs 1-5, so we measured the old waiting room (commit `a5c2e22`) the same way: fresh start, two warm-ups, two measured runs.
+
+| Run | Extra wait, normal: p50 / p99 / max | Most let in within 10s | Queue-jumpers refused | Poll p99 |
+|---|---|---|---|---|
+| Fixed, after one warm-up | 2.88s / 6.69s / 8.16s | 1,417 | 9,538 of 9,538 | 2.51s |
+| Fixed 1 | 1.43s / 4.58s / 5.64s | 1,259 | 9,985 of 9,985 | 1.20s |
+| Fixed 2 | 1.72s / 5.22s / 6.56s | 1,185 | 10,000 of 10,000 | 2.19s |
+| Old 1 | 1.81s / 4.20s / 6.21s | 1,205 | 10,001 of 10,001 | 1.20s |
+| Old 2 | 1.43s / 4.02s / 4.70s | 1,273 | 10,001 of 10,001 | 1.12s |
+
+- **No sign that the fix made it slower.** Two runs each are too few to rule out a small difference.
+- **The limit of 1,200 entries in 10s failed in 4 of these 5 runs.** It assumed that buyers notice their turn at most 2s late, and they were later than that. Turns themselves pass at the set rate.
+- In every run nobody was early or told to wait after their turn, everyone who joined got in, and doubleHeld was 0.
+- k6 started fewer buyers in some runs (4,550-5,003), because the laptop was busy. CPU speed was 64-74% of rated, free RAM 1.3-2.2 GB.
+- Warm-ups (discarded): up to 1,674 entries in 10s, and 17 to 122 failed holds in the first run after each start.

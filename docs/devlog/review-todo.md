@@ -49,3 +49,36 @@ Code I still need to read and be able to explain. Claude adds items after each t
 - [ ] `PaymentWorker.runAll`: why the loop stops, even when payment-service is down.
 - [ ] `SeatCommandListener`, `ReleaseSeat` case: why MySQL comes before Redis here.
 - [ ] `PaymentWorkerIT.secondWorkerTakesTheRemainingOrders`: how it makes two claims overlap.
+
+## 2026-12-31: hang and audit fixes
+- [ ] The four `Dockerfile`s: what a carrier thread is, and why 16.
+- [ ] `HoldService.hold`: why the Redis check comes first, and why it isn't the real claim.
+- [ ] `HoldSweeper` and `free-stranded.lua`: why 60 seconds, and what still protects the sale if it is wrong.
+- [ ] `PaymentWorker.runOnce`: `execute` compared with `submit`.
+- [ ] `docker-compose.yml`, health checks: what "unhealthy" does and doesn't do.
+
+## M5 Task 2: token and rate limit
+- [ ] `admission/.../AdmissionTokens.isValid`: the order of the checks, and why the signature comes first.
+- [ ] `AdmissionTokens.subject`: what could go wrong without encoding the IDs.
+- [ ] `redis/rate-limit.lua`: why it is a script, and why only the first request sets the expiry.
+- [ ] `AdmissionTokensTest.formatIsStable`: why the expected signature came from `openssl`.
+
+## M5 Task 3: waiting room service
+- [ ] `redis/queue.lua`: work through one example by hand: rate 100, 812 waiting, 2 seconds pass.
+- [ ] `queue.lua`: why unused turns are dropped but part of a turn is kept.
+- [ ] `queue.lua`: why polling extends a waiting ticket but not an admitted one.
+- [ ] `QueueController.check`: why `}` is refused (bug 025), and why the limit counts IP addresses.
+
+## M5 Task 4: holds need a token
+- [ ] `HoldController.hold`: the order of the checks, and what each status code tells the buyer.
+- [ ] `HoldApiIT.badTokenIs403EvenWhenRedisIsFrozen`: how it proves that order.
+- [ ] `docker-compose.yml`: why two services get the same `ADMISSION_SECRET`.
+- [ ] `scripts/saga-smoke.sh`: `admit` and step 0.
+
+## M5 Task 5: fairness test
+- [ ] `loadtest/queue.js`: `extra_wait_ms` compared with `waiting_after_turn_ms`, and why both are needed.
+- [ ] `docs/metrics.md`, the last section: which claim failed, and what we do and don't know about the cause.
+
+## M5 final review
+- [ ] `queue.lua`, last block: why the ticket's end is counted from the turn, and why it is set again on every poll (bug 026).
+- [ ] `docs/metrics.md`, "After the audit fix": why we also measured the old version.

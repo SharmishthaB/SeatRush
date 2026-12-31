@@ -31,6 +31,7 @@ import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import dev.seatrush.admission.AdmissionTokens;
 import dev.seatrush.common.events.SeatHeld;
 import dev.seatrush.common.messaging.Topics;
 import dev.seatrush.common.outbox.OutboxRelay;
@@ -51,12 +52,13 @@ class OutboxRelayIT {
     @Autowired ConsumerFactory<String, String> consumers;
     // Raw type: Boot registers the bean as KafkaTemplate<?, ?>, and spy matching is strict about generics.
     @SuppressWarnings("rawtypes") @MockitoSpyBean KafkaTemplate kafka;
+    @Autowired AdmissionTokens tokens;
     InventoryApi api;
     String eventId;
 
     @BeforeEach
     void setUp() {
-        api = new InventoryApi(port, json);
+        api = new InventoryApi(port, json, tokens);
         eventId = UUID.randomUUID().toString();
     }
 
