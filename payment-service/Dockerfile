@@ -3,4 +3,6 @@ FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY target/payment-service-*.jar app.jar
 EXPOSE 8083
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# Virtual threads run on "carrier" threads, one per CPU by default. Two stuck ones hung the service on 1 CPU (bug 020).
+# shortcut: 16 makes that much less likely, not impossible; remove when Java fixes JDK-8371045.
+ENTRYPOINT ["java", "-Djdk.virtualThreadScheduler.parallelism=16", "-jar", "app.jar"]
