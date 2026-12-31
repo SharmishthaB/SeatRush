@@ -7,6 +7,8 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockingDetails;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import java.net.http.HttpResponse;
 import java.time.Duration;
@@ -198,6 +200,30 @@ class HoldApiIT {
 
         assertThat(res.statusCode()).isEqualTo(409);
         assertThat(api.body(res).get("error").asString()).isEqualTo("TAKEN");
+    }
+
+    /** Regression test for bug 021: most buyers in a rush want a taken seat, so they must not queue for a MySQL connection. */
+    @Test
+    void takenSeatIsRefusedWithoutAskingMySql() {
+        String seatId = api.seed(eventId, 1).getFirst();
+        api.hold(eventId, seatId, "user-1", key("k1"));
+
+        assertThat(api.hold(eventId, seatId, "user-2", key("k2")).statusCode()).isEqualTo(409);
+
+        verify(holds, never()).findByIdempotencyKey(key("k2"));
+    }
+
+    @Test
+    void retryAfterSomeoneElseTookTheSeatIsTaken() {
+        String seatId = api.seed(eventId, 1).getFirst();
+        String orderRef = api.body(api.hold(eventId, seatId, "user-1", key("k1"))).get("orderRef").asString();
+        redis.release(eventId, seatId, "user-1", orderRef); // as if the hold had expired
+        api.hold(eventId, seatId, "user-2", key("k2"));
+
+        var retry = api.hold(eventId, seatId, "user-1", key("k1"));
+
+        assertThat(retry.statusCode()).isEqualTo(409);
+        assertThat(api.body(retry).get("error").asString()).isEqualTo("TAKEN");
     }
 
     @Test

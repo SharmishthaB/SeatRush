@@ -9,7 +9,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.CannotCreateTransactionException;
 
-/** Hold flow: idempotency lookup → Redis claim → MySQL hold + outbox → release if the save never happened (decisions 013, 018). */
+/** Hold flow: seat taken? (Redis) → idempotency lookup → Redis claim → MySQL hold + outbox → release if the save never happened (decisions 013, 018). */
 @Service
 class HoldService {
 
@@ -27,6 +27,9 @@ class HoldService {
         // Same user + key always gives the same orderRef, so a concurrent retry gets ALREADY_YOURS from Redis.
         // The length prefix keeps user "a" + key "b:c" different from user "a:b" + key "c" (bug 012).
         String orderRef = UUID.nameUUIDFromBytes((userId.length() + ":" + userId + ":" + idempotencyKey).getBytes(StandardCharsets.UTF_8)).toString();
+
+        // Redis first: most buyers in a rush want a taken seat, and must not queue for a MySQL connection (bug 021).
+        if (redis.isHeldByAnother(eventId, seatId, orderRef)) throw new HoldConflictException("TAKEN");
 
         var existing = holds.findByIdempotencyKey(idempotencyKey);
         if (existing.isPresent()) return replay(existing.get(), eventId, seatId, userId, idempotencyKey);

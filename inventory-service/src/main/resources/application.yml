@@ -31,8 +31,11 @@ spring:
 seatrush:
   hold-ttl-seconds: 300
   user-limit: 4
+  sweep-ms: 30000 # how often to look for seats held in Redis but never saved in MySQL
   kafka:
-    retry-ms: 60000 # how long a failing message is retried before it goes to the dead-letter topic
+    # How long a failing message is retried before it goes to the dead-letter topic. As long as a hold lasts,
+    # because a rush can keep MySQL's connections busy and the seat's payment is already reserved (bug 024).
+    retry-ms: 300000
   outbox:
     topic: seat-events
     poll-ms: 1000

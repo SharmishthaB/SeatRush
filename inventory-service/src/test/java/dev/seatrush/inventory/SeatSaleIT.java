@@ -176,6 +176,6 @@ class SeatSaleIT {
         waitUntil(() -> api.hold(eventId, seatId, "bob", eventId + "-k2").statusCode() == 200);
 
         assertThat(api.stats(eventId).get("doubleHeld").asInt()).isZero();
-        assertThat(api.body(api.hold(eventId, seatId, "alice", eventId + "-k1")).get("status").asString()).isEqualTo("EXPIRED");
+        assertThat(jdbc.queryForObject("SELECT expires_at <= NOW(3) FROM hold WHERE order_ref = ?", Boolean.class, orderRef)).isTrue();
     }
 }

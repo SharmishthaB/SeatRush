@@ -47,7 +47,8 @@ class PaymentWorker {
     int runOnce() {
         List<BookingOrder> due = orders.claimDue(batchSize);
         try (var threads = Executors.newVirtualThreadPerTaskExecutor()) {
-            for (BookingOrder order : due) threads.submit(() -> handle(order));
+            // execute, not submit: submit would hide any error that handle() doesn't catch (bug 023).
+            for (BookingOrder order : due) threads.execute(() -> handle(order));
         } // close() waits until every call has finished
         return due.size();
     }

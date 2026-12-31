@@ -1,7 +1,9 @@
 package dev.seatrush.inventory;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -11,6 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 interface HoldRepository extends JpaRepository<Hold, String> {
 
     Optional<Hold> findByIdempotencyKey(String idempotencyKey);
+
+    @Query("SELECT h.orderRef FROM Hold h WHERE h.orderRef IN :orderRefs")
+    Set<String> findSavedOrderRefs(Collection<String> orderRefs);
 
     long countByEventId(String eventId);
 
