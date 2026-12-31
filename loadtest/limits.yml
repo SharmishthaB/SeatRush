@@ -1,0 +1,5 @@
+# CPU limits for the waiting-room load tests, so inventory-service (not k6) is the bottleneck.
+# Use: docker compose -f docker-compose.yml -f loadtest/limits.yml up -d
+services:
+  inventory-service:
+    cpus: ${INVENTORY_CPUS:-1}
