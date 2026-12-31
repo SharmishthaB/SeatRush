@@ -1,19 +1,17 @@
-// Waiting-room load test: a fixed crowd arrives within seconds. A buyer who gets no seat
+// Crowd test for holds: a fixed crowd arrives within seconds and skips the waiting room, with tokens signed here. A buyer who gets no seat
 // tries another one a second later, up to TRIES times, so demand stays high after the first rush.
 // Open workload model: buyers arrive on schedule however slow the server is.
-// MODE=direct sends everyone straight to the hold endpoint.
 import http from 'k6/http';
 import exec from 'k6/execution';
 import { check, sleep } from 'k6';
 import { Counter, Trend } from 'k6/metrics';
+import { signToken } from './token.js';
 
 const SEATS = 500;
 const BUYERS = Number(__ENV.BUYERS || 5000);
 const ARRIVAL_SECONDS = Number(__ENV.ARRIVAL_SECONDS || 10);
 const TRIES = Number(__ENV.TRIES || 10);
 const VUS = Number(__ENV.VUS || 5000); // buyers active at once; k6 reports dropped_iterations if this is too low
-const MODE = __ENV.MODE || 'direct';
-if (MODE !== 'direct') throw new Error('MODE must be: direct');
 const API = `${__ENV.BASE_URL || 'http://inventory-service:8081'}/api/inventory`;
 
 // 409 (seat taken) is a correct answer under contention, not a failure.
@@ -61,12 +59,19 @@ export default function (data) {
 }
 
 function tryHold(data, buyer, attempt) {
+  const user = `user-${buyer}`;
   const seatId = data.seatIds[Math.floor(Math.random() * data.seatIds.length)];
   const res = http.post(
     `${API}/events/${data.eventId}/seats/${seatId}/hold`,
     null,
     // A new key per attempt: another seat is a different request.
-    { headers: { 'X-User-Id': `user-${buyer}`, 'Idempotency-Key': `${data.eventId}-${buyer}-${attempt}` } },
+    {
+      headers: {
+        'X-User-Id': user,
+        'Idempotency-Key': `${data.eventId}-${buyer}-${attempt}`,
+        'X-Admission-Token': signToken(data.eventId, user, Date.now() + 60000),
+      },
+    },
   );
   holdDuration.add(res.timings.duration);
   if (res.status === 200) {

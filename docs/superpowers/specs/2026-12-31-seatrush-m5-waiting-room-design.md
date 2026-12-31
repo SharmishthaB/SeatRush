@@ -1,7 +1,7 @@
 # M5 design: waiting room, admission token, rate limits
 
 - Date: 2026-12-31
-- Status: First version approved on 2026-12-31 (decisions 025-028). Goal changed to fairness the same day (decision 030); this version is waiting for the user's approval
+- Status: First version approved on 2026-12-31 (decisions 025-028). Goal changed to fairness the same day (decision 030); this version was approved the same day
 - Builds on `2026-11-24-seatrush-design.md`. Where they differ, this document wins for M5.
 
 ## Intent
@@ -107,7 +107,7 @@ Holds the token and rate-limit code that both services share. It can't go in `co
 | Claim | Measured as | Must be |
 |---|---|---|
 | Nobody gets in early | smallest extra wait | above -0.1s |
-| Nobody is forgotten | largest extra wait | under 3s (2s of polling plus slack) |
+| Nobody is forgotten | "wait" answers given after the buyer's turn (decision 031; first version: largest extra wait under 3s, which failed) | none, with 100ms of tolerance |
 | Refreshing doesn't help | the same two limits, for 2% of buyers (100) who rejoin every 0.2s | the same limits |
 | Entry stays at the set rate | most admissions seen in any 10s | at most 12s' worth of turns (buyers notice their turn up to 2s late) |
 | Nobody skips the queue | holds without a token or with a forged one, 200 per second | all 403, 0 seats |

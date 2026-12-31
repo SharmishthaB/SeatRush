@@ -87,7 +87,9 @@ Same k6 load on both designs, two runs each, on one laptop (2026-12-24):
 | 503 responses | 71% | 0% |
 | p99 latency | 3.79s / 4.45s | 477ms / 294ms |
 
-A hold does less work than a purchase, so this compares how each design copes with the rush, and says nothing about the speed of a full order. Full numbers are in [docs/metrics.md](docs/metrics.md), and instructions in [loadtest/README.md](loadtest/README.md).
+A hold does less work than a purchase, so this compares how each design copes with the rush, and says nothing about the speed of a full order. The waiting room was tested for fairness with about 5,000 buyers per run. In five runs nobody got in before their turn, and every attempt to hold a seat without a valid token was refused. Buyers can notice their turn a few seconds late, and later still right after the service starts.
+
+Full numbers are in [docs/metrics.md](docs/metrics.md), and instructions in [loadtest/README.md](loadtest/README.md).
 
 ## Project log
 

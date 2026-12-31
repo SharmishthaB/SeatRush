@@ -133,3 +133,8 @@
 - **Q: What if the waiting room is down during the sale?** A: Nobody new gets in, but buyers who already have a token can still hold seats, because inventory checks tokens itself.
 - **Q: Both services share one secret. What is the risk?** A: If either leaks it, anyone can make tokens. With a key pair, inventory would hold only a public key that can check but not sign. For two services I run myself, one secret is simpler (decision 027).
 - **Q: Can a bot with a valid token hold every seat?** A: No. A token fits one user and event, with 4 seats at most and 10 requests per 10 seconds. A bot with many user IDs gets many places, though. Only a login would fix that.
+
+## M5 Task 5: measuring fairness
+- **Q: How do you know the queue is fair?** A: For each of about 5,000 buyers I compare the real wait with place divided by rate. In five measured runs nobody was more than 2ms early. In the three runs that checked it, nobody was told to wait after their turn.
+- **Q: Did every test pass?** A: No. I first said nobody may be over 3 seconds late, and that failed. The number included polling and slow replies, so I now check the queue's answers strictly and report the delay separately. A slow service can still pass, so I always give both numbers.
+- **Q: What happens if the waiting room is down for 10 seconds?** A: Places are safe in Redis, but turns keep passing. In my test about 2,400 people then came in within 10 seconds instead of 1,000. A cap would smooth that, but everyone behind them would wait longer.

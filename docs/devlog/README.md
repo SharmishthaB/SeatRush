@@ -31,6 +31,7 @@
 - [028: Fixed-window rate limit](decisions/028-fixed-window-rate-limit.md): one expiring Redis counter; stops floods, not precise.
 - [029: Sweep stranded holds](decisions/029-sweep-stranded-holds.md): a small job frees Redis holds that MySQL never recorded.
 - [030: Waiting room for fairness](decisions/030-waiting-room-for-fairness.md): load tests showed no overload to prevent, so M5 proves fair entry instead.
+- [031: Judge the queue, not the delay](decisions/031-judge-the-queue-not-the-delay.md): the fairness test checks the order strictly and only reports how late buyers notice.
 
 ## Bugs
 - [001: JAVA_HOME points to deleted JDK](bugs/001-java-home-points-to-deleted-jdk.md): Maven Wrapper couldn't find Java; fixed system variable.

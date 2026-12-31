@@ -1,0 +1,12 @@
+# 031: The fairness test judges the queue, not the whole delay
+- Date: 2026-12-31
+- Status: Accepted. Changes one check in the M5 design, **after it had failed**.
+- Context: the design said nobody may get in more than 3s after their turn. In four measured runs the worst buyers were 3.38-4.36s late. That number also contains polling (up to 2s), slow replies and pauses on the laptop. A second measurement showed that nobody was told to wait after their turn had come.
+- Options considered:
+  - A. Check the queue directly: nobody is told to wait after their turn. Report the full delay without a limit. Pro: tests what the queue is responsible for. Con: a slow service still passes.
+  - B. Keep the 3s limit and spread arrivals over 30s. Pro: the original claim might pass. Con: only because the test is easier.
+  - C. Keep the limit and find out what pauses. Pro: most thorough. Con: may take long and only explain this laptop.
+- Decision: A (chosen by the user).
+- Why (trade-offs): it separates "is the order right?" from "is it fast?". We can answer the first exactly; the second depends on the machine.
+- Consequences: "pass" means fair, not fast. In a cold-start run that passed, buyers got in a median of 7.5s late, because replies took up to 13s. So the delay must be reported with every result. The check also starts counting when the join is answered, so a slow join can hide an equally long delay.
+- Interview angle: "My limit failed, so I checked what the number contained before touching it. The queue was right and the replies were slow. I now test the order strictly and report the delay openly, including the bad cases."

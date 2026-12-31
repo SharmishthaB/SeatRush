@@ -196,18 +196,18 @@ return {math.max(0, ticket - serving), redis.call('PEXPIRETIME', KEYS[2])}
   - Queue-jumper: a separate scenario; half send no token, half a token signed with a wrong secret.
 - Metrics: `extra_wait_ms` tagged `kind=normal|refresher`, `queue_wait`, `poll_duration`, `hold_duration`, `jumper_not_403`, `gave_up`, `rate_limited`. Each admission logs its second, so the busiest 10s can be counted.
 - The place is 1 for the next buyer in line, so expected wait = place / rate.
-- Thresholds, so k6 fails by itself: `extra_wait_ms` min > -100 and max < 3000 for each kind; `jumper_not_403`, `gave_up` and `rate_limited` are 0; `doubleHeld` is 0.
+- Thresholds, so k6 fails by itself: `extra_wait_ms` min > -100 for each kind; `waiting_after_turn_ms` max < 100 (decision 031; it was `extra_wait_ms` max < 3000, which failed); `jumper_not_403`, `gave_up` and `rate_limited` are 0; `doubleHeld` is 0.
 - Start the stack with `RATE_LIMIT_PER_IP=1000000`. The secret reaches k6 through `--env-file .env`.
 
-- [ ] **Step 1:** Write `token.js` and switch both older scripts to it. `crowd.js` with `BUYERS=100` → no 403.
-- [ ] **Step 2:** Write `queue.js`. Try it with `BUYERS=200` → all thresholds pass.
-- [ ] **Step 3:** Prove the test can fail: run it with `RATE=50` while the server admits 100/s → the "early" threshold fails.
-- [ ] **Step 4:** One discarded warm-up, then two measured runs with the defaults. Count the most admissions in any 10s → at most 1,200.
-- [ ] **Step 5:** Restart check: `docker compose restart waiting-room-service` about 20s into a run → nobody gets in early and `gave_up` is 0. Failed polls during the restart are expected and counted.
-- [ ] **Step 6:** Record everything in `docs/metrics.md`, with the caveats from the spec. If a claim fails, say so and fix it before writing any bullet.
-- [ ] **Step 7:** Start the stack normally and run `bash scripts/saga-smoke.sh` → exit 0.
-- [ ] **Step 8:** Update the docs in **Files**. Known limitations: wasted turns, shared IP addresses, bots with many addresses, frequent pollers notice their turn sooner, tokens that can't be cancelled, one shared Redis, and nobody is told when seats sell out. The resume bullet uses only measured numbers and doesn't mention overload.
-- [ ] **Step 9:** Ask to commit: `test: measure waiting room fairness`. Pushing is a separate question.
+- [x] **Step 1:** Write `token.js` and switch both older scripts to it. `crowd.js` with `BUYERS=100` → no 403.
+- [x] **Step 2:** Write `queue.js`. Try it with `BUYERS=200` → all thresholds pass.
+- [x] **Step 3:** Prove the test can fail: run it with `RATE=50` while the server admits 100/s → the "early" threshold fails.
+- [x] **Step 4:** One discarded warm-up, then two measured runs with the defaults. Count the most admissions in any 10s → at most 1,200.
+- [x] **Step 5:** Restart check: `docker compose restart waiting-room-service` about 20s into a run → nobody gets in early and `gave_up` is 0. Failed polls during the restart are expected and counted.
+- [x] **Step 6:** Record everything in `docs/metrics.md`, with the caveats from the spec. If a claim fails, say so and fix it before writing any bullet.
+- [x] **Step 7:** Start the stack normally and run `bash scripts/saga-smoke.sh` → exit 0.
+- [x] **Step 8:** Update the docs in **Files**. Known limitations: wasted turns, shared IP addresses, bots with many addresses, frequent pollers notice their turn sooner, tokens that can't be cancelled, one shared Redis, and nobody is told when seats sell out. The resume bullet uses only measured numbers and doesn't mention overload.
+- [x] **Step 9:** Ask to commit: `test: measure waiting room fairness`. Pushing is a separate question.
 
 ### Final review
 

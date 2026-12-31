@@ -217,3 +217,38 @@ Every run held exactly 500 seats, with doubleHeld 0. The 2 extra requests per ru
 
 - doubleHeld was 0 in every run, and all 500 seats were held within about 4s in the measured runs.
 - **The effect of the bug 021 fix alone is not measured.** This crowd was never run against the old code on a warm service.
+
+## M5 Task 5: waiting room fairness (one of the five original claims failed)
+
+**Nobody got in early, refreshing didn't change anyone's place, and nobody held a seat without queueing. But a few buyers noticed their turn more than 3s late, which was our limit.**
+
+- **Date:** 2026-12-31
+- **Command:** `docker run --rm --name k6probe --network seatrush_default --env-file .env -v "<repo>/loadtest:/scripts" grafana/k6 run --quiet /scripts/queue.js` (5,000 buyers join within 10s, 2% of them ask every 0.2s instead of every 2s, plus 200 queue-jumpers per second; 100 admitted per second)
+- **System under test:** commit `848567a` plus the uncommitted load test scripts; no CPU limits; `RATE_LIMIT_PER_IP=1000000`; baseline-service stopped.
+- **Machine:** same laptop, Docker version and VM as the M2 section, mains power, CPU speed 62-83% of rated, free RAM 1.0-2.7 GB.
+- **Extra wait** = real wait - place / rate.
+
+| Run | Extra wait, normal: min / p50 / p99 / max | Extra wait, refreshers: min / p50 / max | Most let in within 10s | Queue-jumpers refused | Poll p99 |
+|---|---|---|---|---|---|
+| Warm-up (cold service) | 14ms / 2.32s / 6.76s / 8.83s | 20ms / 1.16s / 5.96s | 1,423 | 8,456 of 8,456 | 4.56s |
+| 1 | 7ms / 1.26s / 2.75s / **3.38s** | 4ms / 204ms / 1.04s | 1,115 | 9,889 of 9,889 | 510ms |
+| 2 | 15ms / 1.28s / 2.68s / **3.62s** | 24ms / 249ms / 1.08s | 1,163 | 9,793 of 9,793 | 653ms |
+| 3 | 2ms / 1.10s / 2.36s / **4.36s** | -2ms / 151ms / 2.36s | 1,161 | 10,001 of 10,001 | 318ms |
+| 4 | 9ms / 1.21s / 2.74s / **3.88s** | 16ms / 191ms / 2.71s | 1,157 | 10,000 of 10,000 | 436ms |
+| Warm-up 2 (cold service) | 979ms / 7.54s / 19.00s / 21.36s | 1.03s / 6.83s / 16.02s | 1,713 | 9,428 of 9,428 | 12.17s |
+| 5 | 11ms / 1.70s / 4.42s / **5.67s** | 48ms / 795ms / 3.40s | 1,170 | 10,001 of 10,001 | 1.19s |
+| Original limit | min above -0.1s, max below 3s | the same | 1,200 | all | - |
+
+- **The failed claim:** in runs 3 and 4, 48 of 10,002 buyers got in more than 3s after their turn (not counted in runs 1 and 2).
+- **The queue itself was not late.** Runs 3 and 4 also measured every "wait" answer against the buyer's turn. The latest one was asked for 4ms *before* the turn was due, so nobody was told to wait after their turn.
+- **Suspected cause: the busy laptop.** All 48 were let in during the first 9s, while everybody was joining. Around then there were gaps of up to 0.9s without any admission. We did not find out whether k6, Docker or the services paused.
+- Runs 1 and 2 used 100 k6 users for the queue-jumpers, which was too few (111 and 208 dropped requests). Runs 3 and 4 used 400 and dropped none.
+- In every run all buyers were let in, nobody was rate-limited, all 500 seats were held and doubleHeld was 0.
+- **The test can fail:** with `RATE=50` while the service let in 100 per second (1,000 buyers in 2s), extra wait fell to -7.9s.
+
+**After the check was changed (decision 031):** warm-up 2 and run 5 were made with the new check, "nobody is told to wait after their turn", instead of the 3s limit. Both passed it (latest "wait" answer: 67ms and 9ms before the turn). By the old limit both would have failed: 4,381 of 5,000 and 308 of 4,999 buyers were over 3s late.
+
+- **"Pass" means fair, not fast.** After a cold start the service answered correctly but slowly, and buyers got in a median of 7.5s late.
+- Run 5 followed one warm-up after a restart of the stack; runs 1-4 came later in one longer session. Suspected: the service was not fully warm yet.
+
+**Restart check:** waiting-room-service restarted about 23s into a run and was away for about 11s. Nobody got in early (minimum -3ms), nobody lost their place, and all 5,001 buyers got in, up to 18.1s late. There were 18,017 failed requests during the gap. Because turns kept passing, **2,405 buyers got in within 10s afterwards**, about twice the normal limit.

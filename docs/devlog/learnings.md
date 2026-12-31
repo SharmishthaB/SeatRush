@@ -82,3 +82,10 @@
 - **Put the cheapest check first.** The token check needs no network call, so refusing a crowd without tokens costs almost nothing.
 - **Prove an order by breaking the later step.** With Redis frozen, a missing token still gives 403. That is only possible if the token is checked before Redis.
 - **403 or 429?** 403 means "you may not do this", so trying again won't help until you have queued. 429 means "you may, but not this often", so waiting is enough.
+
+## 2026-12-31: M5 Task 5, measuring fairness
+- **Measure the thing itself, not everything around it.** "Extra wait" includes polling, slow replies and a busy laptop. Asking "was anyone told to wait after their turn?" tests only the queue.
+- **Don't move a limit because a test failed.** Find out what the number contains first. Then changing the check is a reasoned decision that can be explained.
+- **A test that should fail must fail clearly.** With 1,000 buyers in 10s no queue built up, so a wrong rate showed only -203ms. With 1,000 in 2s it showed -7.9s.
+- **Time-based turns keep running during an outage.** Nobody loses their place, but the people whose turn passed all come in together.
+- **Splitting a check can hide a problem.** The new fairness check passed a cold-start run in which buyers got in a median of 7.5s late. It only asks if the queue's answers were right, so the delay must always be reported next to it.

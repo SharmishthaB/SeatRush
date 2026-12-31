@@ -6,7 +6,7 @@ Interview-ready portfolio project. The owner must be able to explain and defend 
 - What: a flash-sale ticketing backend that never sells a seat twice.
 - Stack: Java 25 (LTS), Spring Boot 4.x, Maven, MySQL 8.4, Redis, Apache Kafka, Docker Compose, GitHub Actions.
 - Modules: `common` (messages, outbox, Kafka error handling), `baseline-service` (port 8080, MySQL row locks), `inventory-service` (port 8081, Redis claim, final sale), `booking-service` (port 8082, saga orchestrator), `payment-service` (port 8083, mock), `waiting-room-service` (port 8084, Redis queue), `admission` (token and rate limit shared by the waiting room and inventory).
-- Spec and milestones: `docs/superpowers/specs/2026-11-24-seatrush-design.md`. Plans: `docs/superpowers/plans/`. M1-M4 are built; M5 (waiting room) works, but its load test isn't done.
+- Spec and milestones: `docs/superpowers/specs/2026-11-24-seatrush-design.md`. Plans: `docs/superpowers/plans/`. M1-M5 are built; M6 (reconciler, chaos tests, dashboards) is not.
 - Where we left off: last entry in `docs/devlog/sessions.md`.
 
 ## Commands
