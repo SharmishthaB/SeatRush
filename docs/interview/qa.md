@@ -118,3 +118,8 @@
 ## M5 goal change (decision 030)
 - **Q: Your service copes without a queue. Why build one?** A: Coping is not the same as being fair. Without a queue, seats go to whoever sends requests fastest, so scripts win. With one, your place depends on when you arrived.
 - **Q: How do you prove a queue is fair?** A: If I join at place 812 and 100 people enter per second, my turn comes after 8.12 seconds. For every buyer I compare that with the real wait. Nobody may be early, and nobody more than 3 seconds late. That is the plan; it hasn't been measured yet.
+
+## M5 Task 2: token and rate limit
+- **Q: A buyer copies their token to a friend. What happens?** A: It only works with the buyer's own user ID and event. There is no login, so the friend could also send that user ID, but both would share one 4-seat limit and one request limit.
+- **Q: How would you change the secret without breaking the sale?** A: Not supported yet: tokens signed with the old secret would stop working. The usual way is to accept the old and new secrets for 5 minutes, the longest a token lives, and sign only with the new one.
+- **Q: What if Redis is down when the limiter runs?** A: The check fails, so the request is refused rather than let through. That costs nothing extra, because holds and the queue need Redis anyway.

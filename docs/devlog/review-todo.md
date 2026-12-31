@@ -56,3 +56,9 @@ Code I still need to read and be able to explain. Claude adds items after each t
 - [ ] `HoldSweeper` and `free-stranded.lua`: why 60 seconds, and what still protects the sale if it is wrong.
 - [ ] `PaymentWorker.runOnce`: `execute` compared with `submit`.
 - [ ] `docker-compose.yml`, health checks: what "unhealthy" does and doesn't do.
+
+## M5 Task 2: token and rate limit
+- [ ] `admission/.../AdmissionTokens.isValid`: the order of the checks, and why the signature comes first.
+- [ ] `AdmissionTokens.subject`: what could go wrong without encoding the IDs.
+- [ ] `redis/rate-limit.lua`: why it is a script, and why only the first request sets the expiry.
+- [ ] `AdmissionTokensTest.formatIsStable`: why the expected signature came from `openssl`.

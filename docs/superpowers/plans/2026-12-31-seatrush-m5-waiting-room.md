@@ -50,7 +50,7 @@ It produced `loadtest/crowd.js` and `loadtest/limits.yml`, found bugs 020-024, a
 - [x] **Step 1:** Load test and CPU limit written, then extended with retrying buyers.
 - [x] **Step 2:** Bugs 020-024 fixed; 142 tests pass.
 - [x] **Step 3:** Overload check: 0 of 3 measured runs overloaded. Goal changed.
-- [ ] **Step 4:** Ask to commit, as separate commits:
+- [x] **Step 4:** Commit (the user chose four commits; originally planned as):
   1. `test: add crowd load test with a CPU limit`
   2. `fix: give virtual threads 16 carriers and add health checks` (bug 020)
   3. `fix: turn losing buyers away before MySQL` (bug 021)
@@ -72,7 +72,7 @@ It produced `loadtest/crowd.js` and `loadtest/limits.yml`, found bugs 020-024, a
 - `void RateLimiter.check(String name, String who, int limit)`: throws `RateLimitedException` for the request over the limit. Key `rate:<name>:<who>`. `rate-limit.lua` runs `INCR`, and `PEXPIRE 10000` when the count is 1, so the window starts at the first request.
 - `AdmissionConfig`: beans for both classes, secret from `seatrush.admission.secret`. Services use `@Import(AdmissionConfig.class)`.
 
-- [ ] **Step 1:** Write `AdmissionTokensTest` with a fixed clock:
+- [x] **Step 1:** Write `AdmissionTokensTest` with a fixed clock:
   - `issuedTokenIsValid`.
   - `changedPartIsInvalid`: parameterized over event, user, expiry and signature.
   - `tokenForOtherUserOrEventIsInvalid`.
@@ -81,15 +81,15 @@ It produced `loadtest/crowd.js` and `loadtest/limits.yml`, found bugs 020-024, a
   - `brokenTextIsInvalid`: null, `""`, `"..."`, `"a.b.c"`, `"%%.%%.x.%%"` → false, no exception.
   - `separatorsInIdsAreSafe`: a token for event `e.1`, user `a.b:c` is valid for exactly that pair, and invalid for event `e`, user `1.a.b:c`.
   - `shortSecretIsRefused`: 31 bytes throws, and the message doesn't contain the secret.
-- [ ] **Step 2:** Write `RateLimiterIT` against a `redis:7.4` container:
+- [x] **Step 2:** Write `RateLimiterIT` against a `redis:7.4` container:
   - `requestOverLimitIsRefused`: limit 3 → the 4th call throws.
   - `nextWindowAllowsAgain`: over the limit, then expire the key with `PEXPIRE 1` → allowed.
   - `usersDoNotShareALimit`.
   - `counterAlwaysExpires`: TTL is between 1 and 10,000 ms after the first and the second call.
-- [ ] **Step 3:** `.\mvnw.cmd -B -pl admission -am verify` → fails to compile.
-- [ ] **Step 4:** Implement.
-- [ ] **Step 5:** Same command → passes. Report the counts.
-- [ ] **Step 6:** Ask to commit: `feat: signed admission token and Redis rate limiter`.
+- [x] **Step 3:** `.\mvnw.cmd -B -pl admission -am verify` → fails to compile.
+- [x] **Step 4:** Implement.
+- [x] **Step 5:** Same command → passes. Report the counts.
+- [x] **Step 6:** Ask to commit: `feat: signed admission token and Redis rate limiter`.
 
 ### Task 3: waiting-room-service
 

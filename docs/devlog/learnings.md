@@ -65,3 +65,9 @@
 - **Warm up before measuring.** A Java service is slow just after it starts, probably because the JVM (the program that runs Java) is still compiling the busiest code. The same 5,000-buyer test went from 30% errors to none within three runs, with no code change. A "before" measured cold and an "after" measured warm would have made the waiting room look good for the wrong reason.
 - **Check the laptop's power first.** On battery, at about half CPU speed, the hold test returned thousands of 503s. On mains power, with other apps closed, it returned none.
 - **Virtual threads can still deadlock on Java 25.** Virtual threads take turns on a few real "carrier" threads, by default one per CPU. A virtual thread that has to wait normally gives up its carrier. While it is loading a class it can't (this is called pinning). On 1 CPU, two pinned threads were enough to hang inventory-service. Known Java issue: JDK-8371045.
+
+## 2026-12-31: M5 Task 2, token and rate limit
+- **HMAC:** a hash that also needs a secret key. It proves who made the text and that nobody changed it. It doesn't hide the text, so a token must never contain secrets.
+- **Check the signature before reading the content.** After that, the content is known to be ours, so parsing the expiry can't fail on hostile input.
+- **Test a signature against another tool.** The expected token in `formatIsStable` was signed with `openssl`. A test that signs and checks with the same class would also pass if both were wrong in the same way.
+- **A counter and its expiry belong in one script.** With two separate calls, a crash in between leaves a counter that never expires and blocks that user forever.
