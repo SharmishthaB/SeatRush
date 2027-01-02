@@ -66,6 +66,7 @@
 - [025: A made-up event could skip the queue](bugs/025-fake-event-skipped-the-queue.md): two inputs gave the same Redis key; `}` is refused in event IDs.
 - [026: Turns could be saved up](bugs/026-turns-could-be-saved-up.md): buyers who stayed away could all come in at once; tickets now end 5 minutes after their turn.
 - [027: Redis emptied during a reconciler run](bugs/027-wipe-during-a-reconciler-run.md): the seat list came back without the sales; it is now checked before the holds are read.
+- [028: Timing test failed on a busy laptop](bugs/028-timing-test-failed-on-a-busy-laptop.md): the limit was too close to the timeout; it now checks the real requirement.
 
 ## Other
 - [review-todo.md](review-todo.md): code the owner still has to review.

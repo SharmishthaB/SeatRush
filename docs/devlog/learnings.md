@@ -122,3 +122,4 @@
 
 ## 2027-01-02: M6 branch review
 - **Don't mix old data with a fresh look.** The reconciler trusted what it had read, then checked Redis again at the end. A wipe in between made the two disagree, and the repair did harm (bug 027).
+- **Test your explanation before fixing.** A slow first call seemed to explain a failed timing test, but measuring showed it didn't (bug 028).

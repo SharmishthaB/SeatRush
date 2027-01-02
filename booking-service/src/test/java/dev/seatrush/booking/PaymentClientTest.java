@@ -77,11 +77,12 @@ class PaymentClientTest {
         assertThatThrownBy(() -> client.authorize("o1")).isInstanceOf(RestClientException.class);
     }
 
+    /** A longer call could still be running when another worker may take the order. */
     @Test
-    void slowReplyTimesOut() {
-        delay = Duration.ofSeconds(5);
+    void slowReplyTimesOutWithinTheLease() {
+        delay = OrderStore.LEASE.plusSeconds(5);
         long start = System.nanoTime();
         assertThatThrownBy(() -> client.authorize("o1")).isInstanceOf(RestClientException.class);
-        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(4500));
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(OrderStore.LEASE);
     }
 }
