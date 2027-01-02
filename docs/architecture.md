@@ -200,6 +200,3 @@ Read "Drift found" together with "Reconciler runs finished": if no runs finish, 
 | `seat-events-dlt`, `seat-commands-dlt` | dead-letter topics | messages that still failed after retries (about 60s in booking, 5 minutes in inventory), or that can't be read |
 
 All use `eventId` as the key, so one concert's messages stay in order.
-
-## Planned (not built)
-Chaos tests (rest of M6). See `docs/superpowers/specs/2027-01-02-seatrush-m6-recovery-design.md`.

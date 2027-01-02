@@ -113,3 +113,9 @@
 - **Inside a container, `localhost` is that container.** Prometheus reaches the services by their Compose names.
 - **Hiding a login form is not turning off logins.** Grafana's API also accepts a name and password (basic auth), and the default is admin/admin. We turned both off and checked that it is refused.
 - **Look at the data already there before measuring.** The database held 24,903 sold seats from old tests, so "10,000 sold seats" was really 34,903.
+
+## 2027-01-02: M6 Task 4, chaos script
+- **A crash is slower to recover from than a clean stop.** Kafka doesn't know that a killed consumer is gone. It waits for the session timeout before giving its messages to the next one.
+- **A check that passes must also be able to fail.** With the reconciler slowed to once an hour, the Redis scenario failed. Otherwise "it recovered" could mean "we never broke it".
+- **A repeated result can hide its own timing.** Redis recovered in 16-18s every time because the script always empties it at the same point between two reconciler runs, not because it always takes that long.
+- **Recreating a container can leave its old volume behind.** `--renew-anon-volumes` gives the new container an empty one, but doesn't delete the old one.

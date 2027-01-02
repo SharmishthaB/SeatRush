@@ -157,3 +157,8 @@
 - **Q: Your repair job was slow. How did you find out why?** A: I compared two clocks. The run spent about 8s reading Redis, but Redis's own counters showed about 0.1s of work. So the time went into waiting for 50,000 separate answers, not into slow commands. Sending them in batches cut a run from about 10s to about 1s.
 - **Q: Why does Prometheus fetch the numbers instead of the services sending them?** A: The services don't need to know that Prometheus exists, and a failed fetch is itself a sign that a service is down. The cost is up to 5 seconds of delay, and anything between two fetches is missed.
 - **Q: Is your p99 exact?** A: No. Prometheus counts requests in time ranges and estimates within one of them. For exact numbers I use the k6 results.
+
+## M6 Task 4: chaos script
+- **Q: booking-service was running after 12 seconds. Why did orders take 47?** A: I killed it, so it never left the Kafka consumer group. Kafka waits for the session timeout, 45 seconds by default, before it gives the messages to the new process. I could shorten that, but then a short pause could look like a crash.
+- **Q: How do you know the orders weren't already finished when you killed it?** A: The script counts them in MySQL right after the kill, and fails if all 50 are confirmed. In my runs none were.
+- **Q: What does your chaos test not cover?** A: Slow or broken networks, MySQL or Kafka going down, and two failures at once. It is also one laptop with 50 orders, so it shows correctness, not speed under load.

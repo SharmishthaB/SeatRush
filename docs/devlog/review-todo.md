@@ -101,3 +101,9 @@ Code I still need to read and be able to explain. Claude adds items after each t
 - [ ] `docker-compose.yml`: what the profile does, and why turning off Grafana's login form is not enough.
 - [ ] `docs/metrics.md`, "M6: cost of a reconciler run": where the time went, and why batches helped.
 - [ ] `RedisInventory.readHolds`: why the order of the answers matters, and why a pipeline is not a transaction.
+
+## M6 Task 4: chaos script
+- [ ] `scripts/chaos.sh`, `booking`: why it kills instead of stops, and what "killed too late" prevents.
+- [ ] `scripts/chaos.sh`, `redis`: why booking-service is stopped first, and why the volume name is compared.
+- [ ] `wait_for_no_drift`: why it waits for two more runs and not one.
+- [ ] `docs/metrics.md`, last section: why 16-18s is not the worst case.

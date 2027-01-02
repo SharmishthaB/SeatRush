@@ -181,18 +181,18 @@ return 'RESTORED'
 - After each scenario: `doubleHeld` is 0 in `/stats`.
 - On exit, always: decline rate back to 0, and booking-service and Redis started.
 
-- [ ] **Step 1:** Move the helpers to `lib.sh`. Run `bash scripts/saga-smoke.sh` → passes as before.
-- [ ] **Step 2:** `booking`: hold 50 seats for 50 users, `docker compose kill booking-service`, then count orders per status in MySQL. If 50 are already CONFIRMED, fail with "killed too late, proved nothing". Start it → all 50 CONFIRMED and `sold` is 50. Print the seconds from the start command to the last CONFIRMED.
-- [ ] **Step 3:** `declines`: decline rate 0.3, 50 orders → every one CONFIRMED or DECLINED, at least one of each, `sold` equals the CONFIRMED count, and another buyer can hold one declined seat.
-- [ ] **Step 4:** `redis`: seed 21 seats.
+- [x] **Step 1:** Move the helpers to `lib.sh`. Run `bash scripts/saga-smoke.sh` → passes as before.
+- [x] **Step 2:** `booking`: hold 50 seats for 50 users, `docker compose kill booking-service`, then count orders per status in MySQL. If 50 are already CONFIRMED, fail with "killed too late, proved nothing". Start it → all 50 CONFIRMED and `sold` is 50. Print the seconds from the start command to the last CONFIRMED.
+- [x] **Step 3:** `declines`: decline rate 0.3, 50 orders → every one CONFIRMED or DECLINED, at least one of each, `sold` equals the CONFIRMED count, and another buyer can hold one declined seat.
+- [x] **Step 4:** `redis`: seed 21 seats.
   1. 10 orders → CONFIRMED. Stop booking-service. Hold 10 more.
   2. `docker compose kill redis`, then `docker compose up -d --no-deps --force-recreate --renew-anon-volumes --wait redis`. The volume mounted at `/data` (`docker inspect`) must have a different name than before, otherwise fail with "Redis kept its data". Don't check the keys: the reconciler may already be restoring them.
   3. Admit a new buyer, then try the free seat once per second until it is held. Print the seconds since Redis was ready.
   4. Two other buyers get 409 for a sold and a held seat.
   5. Start booking-service → the 10 held orders and the order from step 3 become CONFIRMED, and `sold` is 21.
-- [ ] **Step 5:** Prove the script can fail: set `SEATRUSH_SWEEP_MS=3600000` on inventory-service in a temporary, uncommitted Compose override → `chaos.sh redis` fails. Remove the override.
-- [ ] **Step 6:** Run `bash scripts/chaos.sh` three times on mains power. Record every recovery time in `docs/metrics.md`, including failed runs. Log anything that breaks as a bug, with a regression test.
-- [ ] **Step 7:** Add the script to `README.md`, and update `qa.md` and `learnings.md`. Ask to commit: `test: chaos script for three failures`.
+- [x] **Step 5:** Prove the script can fail: set `SEATRUSH_SWEEP_MS=3600000` on inventory-service in a temporary, uncommitted Compose override → `chaos.sh redis` fails. Remove the override.
+- [x] **Step 6:** Run `bash scripts/chaos.sh` three times on mains power. Record every recovery time in `docs/metrics.md`, including failed runs. Log anything that breaks as a bug, with a regression test.
+- [x] **Step 7:** Add the script to `README.md`, and update `qa.md` and `learnings.md`. Ask to commit: `test: chaos script for three failures`.
 
 ### Task 5: Final benchmark and docs
 

@@ -14,7 +14,7 @@ I built it two ways to compare them. The first locks rows in MySQL. The second h
 
 Inventory and booking talk over Kafka. Each saves its messages in the same MySQL transaction as the data change (a transactional outbox), so a crash can't lose one.
 
-Buyers can take up to 4 seats per event, and requests carry an idempotency key so retries are safe. Diagrams are in [docs/architecture.md](docs/architecture.md), and known gaps in [docs/known-limitations.md](docs/known-limitations.md). A job compares Redis with MySQL every 30 seconds and repairs Redis. Tests that break the running stack on purpose are planned.
+Buyers can take up to 4 seats per event, and requests carry an idempotency key so retries are safe. Diagrams are in [docs/architecture.md](docs/architecture.md), and known gaps in [docs/known-limitations.md](docs/known-limitations.md). A job compares Redis with MySQL every 30 seconds and repairs Redis. A script breaks the running stack on purpose and checks that it recovers.
 
 ## Stack
 
@@ -84,6 +84,8 @@ For testing, both seat services have `POST .../events/{eventId}/seed?seats=N` an
 `bash scripts/saga-smoke.sh` checks the running stack: no seat without a token, one paid order and one declined order. It restarts `payment-service`.
 
 GitHub Actions runs both on every push and pull request.
+
+`bash scripts/chaos.sh` breaks the running stack in three ways and checks that it recovers: booking-service is killed mid-order, 30% of payments are declined, and Redis loses all its data. It takes about 5 minutes, runs only locally, and **empties the local Redis**. In four runs no seat was sold or held twice. All orders finished 46-47s after the restart command, and seats could be held again 16-18s after Redis came back.
 
 ## Load test
 

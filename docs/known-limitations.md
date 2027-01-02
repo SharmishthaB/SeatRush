@@ -10,7 +10,7 @@ Honest list of shortcuts, gaps, and what I would do next.
 
 ## Inventory service (M3)
 - **Redis and MySQL can disagree for a while.** If the process dies between the Redis claim and the MySQL write, or MySQL's answer is lost (decision 018), the seat stays blocked. The reconciler frees it after about 60-90s (decision 029).
-- **After Redis loses its data, holds stop until the repair.** Compose gives Redis no named volume. The reconciler restores seats, sales and live holds from MySQL (decision 032), but runs only every 30s. Until then buyers get "not found", and an order confirmed in that gap is rejected. The recovery time on the real stack is not measured yet.
+- **After Redis loses its data, holds stop until the repair.** Compose gives Redis no named volume. The reconciler restores seats, sales and live holds from MySQL (decision 032), but runs only every 30s. Until then buyers get "not found", and an order confirmed in that gap is rejected. On the running stack this took 16-18s in four runs; the worst case is about 30s plus the run (`docs/metrics.md`).
 - **An old Redis snapshot can let two people hold one seat.** The reconciler only counts this, because Redis already gave the seat to the newer buyer. MySQL still refuses a second sale. If the losing order had already been confirmed in Redis, the seat counts towards that buyer's 4-seat limit for good.
 - **A released seat can be blocked again for up to 5 minutes.** This needs the release to happen while the reconciler is restoring that same hold.
 - **Every reconciler run reads every sold seat of every event.** Events have no end date, so the work only grows. With 34,903 sold seats a run took about 0.9s, and 3.2s when it had to restore 10,000 of them (`docs/metrics.md`). Larger amounts are not measured.
@@ -25,6 +25,7 @@ Honest list of shortcuts, gaps, and what I would do next.
 - **Nobody is alerted.** Dead-letter messages and CAPTURE_FAILED orders are counted on the metrics page, but someone has to look. Replaying is manual.
 - **Repeating a hold request after a sale can say EXPIRED.** The hold endpoint knows only about holds. `GET /api/bookings/{orderRef}` has the real status.
 - **`X-User-Id` is trusted.** There is no login, so anyone who knows an order number and its user ID can read that order.
+- **After a crash, orders wait about 45s.** Kafka gives a killed consumer's messages to the new one only after its session timeout. A shorter timeout would speed this up, but a service that is only slow could then lose its messages to another copy.
 - **No amounts or prices.** The mock authorizes "a payment", not a sum of money.
 - **Not load-tested.** The end-to-end check used 100 orders; the k6 test still covers only holds.
 

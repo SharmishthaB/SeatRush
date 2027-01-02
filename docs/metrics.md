@@ -303,3 +303,22 @@ Same script, database, machine and steps. CPU speed 88% of rated; 2.4 GB RAM fre
 
 - **Passes the 10s limit.** A later run is about 11 times faster.
 - Restoring is the slowest part now, because each seat is repaired by its own call.
+
+## M6: recovery from three failures on the running stack
+
+- **Date:** 2027-01-02
+- **Command:** `bash scripts/chaos.sh`, three times in a row, after one trial run (shown too)
+- **Load:** a new event per scenario, 50 orders placed at once (21 in the Redis scenario). This is a correctness check, not a load test.
+- **Machine:** same laptop, Docker version and VM as the M2 section, mains power, 2.6 GB RAM free at the start. The whole Compose stack was up; the monitoring containers ran only in the trial run.
+
+| | Trial | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|---|
+| booking-service killed: from the start command until all 50 orders were CONFIRMED | 46s | 47s | 47s | 47s |
+| 30% of payments declined: CONFIRMED / DECLINED | 31 / 19 | 36 / 14 | 35 / 15 | 39 / 11 |
+| Redis emptied: from Redis being ready until a free seat could be held | 17s | 16s | 18s | 18s |
+
+- In every scenario doubleHeld was 0, sold seats matched confirmed orders, and two more reconciler runs ended with no drift. No order was CONFIRMED yet when booking-service was killed.
+- **Most of the 46-47s is Kafka waiting for the dead consumer.** In the trial, booking-service was running after about 12s, but got its messages only 27s later. After a normal stop that took 3s. A killed consumer doesn't say goodbye, so Kafka waits for its session timeout (45s by default, counted from its last sign of life).
+- **The Redis time depends on when the next run starts, so 16-18s is not the worst case.** Runs are 30s apart, and the script always empties Redis at a similar point between two of them. Expect up to about 30s plus the run itself.
+- **The script can fail:** with `SEATRUSH_SWEEP_MS=3600000` and its starting check removed, the Redis scenario failed after 120s (last answer: 404).
+- The Redis scenario ran once more after a small cleanup in the script (it now deletes the discarded Redis volume): passed, 16s.

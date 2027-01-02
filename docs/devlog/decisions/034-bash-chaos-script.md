@@ -1,6 +1,6 @@
 # 034: A bash script for chaos tests
 - Date: 2027-01-02
-- Status: Accepted (not built yet)
+- Status: Accepted
 - Context: M6 must show that the real stack recovers when a service dies, payments are declined, or Redis loses its data.
 - Options considered:
   - A. A bash script that uses `docker compose kill`. Pro: no new tool, same style as `saga-smoke.sh`, and it tests the whole stack. Con: only whole-service failures, not slow networks.
