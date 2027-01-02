@@ -142,3 +142,27 @@
 ## M5 final review (bug 026)
 - **Q: Does your waiting room really let in only 100 buyers per second?** A: Turns pass at exactly that rate, but buyers notice them unevenly, so the busiest 10 seconds had up to 1,417 entries instead of 1,000. People can also be up to 5 minutes late for their turn. It controls the average, not every second.
 - **Q: A change made your numbers worse. What did you do?** A: I measured the old version the same way before blaming the change. It was no better, so my first runs had simply been calmer. I corrected the claim instead of keeping the better number.
+
+## M6 Task 1: reconciler
+- **Q: Redis comes back empty in the middle of a sale. What do buyers see?** A: "Not found" for every seat, because the seat list is gone too. The next run, at most about 30 seconds later, restores sales, then live holds, then the list. Orders confirmed in that gap are rejected and their payments cancelled.
+- **Q: Why not just turn on Redis persistence?** A: It would make losing data rarer, and I could add it. But a log on disk can be lost as well, and it can't fix other differences between the two stores. Rebuilding from MySQL covers both.
+- **Q: What if two copies of the job run at once?** A: Nothing breaks. Each repair is one atomic script that first checks if the seat is already right, so the second copy finds nothing to do. It only wastes work.
+
+## M6 Task 2: metrics
+- **Q: Your dashboard says "0 drift". How do you know it is true?** A: I also publish how many reconciler runs have finished. If that number stops rising, the 0 is old. A failed run doesn't count.
+- **Q: Why count orders in MySQL instead of adding one in the code when an order moves?** A: A number kept in memory is lost on restart and wrong with two copies of the service. The count in MySQL is always right, and an index covers it. It costs five small queries each time Prometheus asks, and it is missing while MySQL is down.
+- **Q: Why not open every Actuator page?** A: Some show settings or a copy of memory, which can contain passwords. I open two and test that two dangerous ones give 404.
+
+## M6 Task 3: dashboard
+- **Q: Your repair job was slow. How did you find out why?** A: I compared two clocks. The run spent about 8s reading Redis, but Redis's own counters showed about 0.1s of work. So the time went into waiting for 50,000 separate answers, not into slow commands. Sending them in batches cut a run from about 10s to about 1s.
+- **Q: Why does Prometheus fetch the numbers instead of the services sending them?** A: The services don't need to know that Prometheus exists, and a failed fetch is itself a sign that a service is down. The cost is up to 5 seconds of delay, and anything between two fetches is missed.
+- **Q: Is your p99 exact?** A: No. Prometheus counts requests in time ranges and estimates within one of them. For exact numbers I use the k6 results.
+
+## M6 Task 4: chaos script
+- **Q: booking-service was running after 12 seconds. Why did orders take 47?** A: I killed it, so it never left the Kafka consumer group. Kafka waits for the session timeout, 45 seconds by default, before it gives the messages to the new process. I could shorten that, but then a short pause could look like a crash.
+- **Q: How do you know the orders weren't already finished when you killed it?** A: The script counts them in MySQL right after the kill, and fails if all 50 are confirmed. In my runs none were.
+- **Q: What does your chaos test not cover?** A: Slow or broken networks, MySQL or Kafka going down, and two failures at once. It is also one laptop with 50 orders, so it shows correctness, not speed under load.
+
+## M6 Task 5: final benchmark
+- **Q: Your p99 fell from about 300-480ms to 50ms. What did you change?** A: The likeliest reason is that Redis now refuses buyers of a taken seat before any MySQL lookup. But I didn't test that change alone, and the laptop may have been quieter, so I call it suspected.
+- **Q: How many requests can it handle?** A: I don't know. It completed 99.8% of about 2,500 per second, so the test was the limit, not the service. Finding the maximum needs a stronger load generator on a separate machine.

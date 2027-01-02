@@ -1,0 +1,11 @@
+# 036: Keep Kafka's default session timeout
+- Date: 2027-01-02
+- Status: Accepted
+- Context: after booking-service was killed, all orders finished 46-47s after the start command. Most of that is Kafka waiting for the dead consumer's session timeout, 45s by default (`docs/metrics.md`).
+- Options considered:
+  - A. Keep 45s. Pro: a service that only pauses for a while keeps its messages, and there is nothing to configure. Con: orders wait about 45s after a crash.
+  - B. Shorten it, for example to 15s. Pro: should recover faster (not measured). Con: a long pause could look like a crash, and the messages would be handed over for nothing.
+- Decision: A (chosen by the user).
+- Why (trade-offs): the wait happens only after a crash, and orders are delayed, not lost.
+- Consequences: listed in `docs/known-limitations.md`. A hold lasts 5 minutes, so a single crash leaves time to finish the order.
+- Interview angle: "Detecting a crash is a trade-off between speed and false alarms. I measured the delay, saw that no order was lost, and kept the default."

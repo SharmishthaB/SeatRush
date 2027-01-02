@@ -1,0 +1,13 @@
+# Prometheus asks each service for its numbers every 5s and keeps the history.
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: inventory-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["inventory-service:8081"] # Compose service names work as host names between containers
+  - job_name: booking-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["booking-service:8082"]

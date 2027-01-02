@@ -1,0 +1,12 @@
+# 035: The reconciler reads Redis in batches
+- Date: 2027-01-02
+- Status: Accepted
+- Context: a run took 8-15s with about 25,000-35,000 sold seats, over the 10s limit in the M6 plan. Reading Redis took about 8s, of which Redis worked for about 0.1s (`docs/metrics.md`). The rest was waiting for about 50,000 single answers.
+- Options considered:
+  - A. Pipelining: send the commands for up to 1,000 seats at once, then read all answers. Pro: removes most of the waiting, small change in one method, no new library. Con: every sold seat is still read, so the work keeps growing.
+  - B. Run every 2 minutes instead of every 30s. Pro: only a setting. Con: after Redis loses its data, buyers wait up to 2 minutes for the repair.
+  - C. Keep it and document it. Pro: no work. Con: a run already used up to half of its 30s.
+- Decision: A (chosen by the user).
+- Why (trade-offs): the measurement pointed at the waiting, and A removes it without changing what is repaired or how fast a repair starts.
+- Consequences: the answers come back as one list, two per seat, so their order matters; `ReconcilerIT.allHoldsReadsEveryBatchAndKeepsAnswersTogether` checks it. Repairs themselves are still sent one at a time.
+- Interview angle: "Redis wasn't slow, my code was chatty. I measured round trips against Redis's own work time, then used pipelining. It isn't a transaction: other commands can run in between, which is fine because the repair script checks each seat again."

@@ -28,6 +28,15 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus # the others can show settings and memory
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true # lets Prometheus work out p99
 seatrush:
   hold-ttl-seconds: 300
   user-limit: 4
@@ -35,7 +44,7 @@ seatrush:
     secret: ${ADMISSION_SECRET:} # the same as in waiting-room-service, at least 32 bytes
   rate-limit:
     per-user: 10 # hold requests per 10 seconds, for one user and event
-  sweep-ms: 30000 # how often to look for seats held in Redis but never saved in MySQL
+  sweep-ms: 30000 # how often to compare Redis with MySQL and repair it
   kafka:
     # How long a failing message is retried before it goes to the dead-letter topic. As long as a hold lasts,
     # because a rush can keep MySQL's connections busy and the seat's payment is already reserved (bug 024).

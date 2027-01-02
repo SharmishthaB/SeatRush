@@ -270,3 +270,81 @@ Same command, machine and settings as above. The first measured run with the fix
 - In every run nobody was early or told to wait after their turn, everyone who joined got in, and doubleHeld was 0.
 - k6 started fewer buyers in some runs (4,550-5,003), because the laptop was busy. CPU speed was 64-74% of rated, free RAM 1.3-2.2 GB.
 - Warm-ups (discarded): up to 1,674 entries in 10s, and 17 to 122 failed holds in the first run after each start.
+
+## M6: cost of a reconciler run (over the 10s limit)
+
+- **Date:** 2027-01-02
+- **Question:** how long does one run take with 10,000 more sold seats? The M6 plan says to stop if a later run takes over 10s.
+- **Tool:** a throwaway script that read `seatrush_reconciler_run_seconds_sum` and `_count` twice per second. Runs start every 30s.
+- **Dataset:** the database already held 29,749 seats in 73 events, 24,903 of them sold. We seeded one event with 10,000 seats and marked them sold in MySQL only, so 34,903 were sold in total. It was deleted afterwards.
+- **Machine:** same laptop, Docker version and VM as the M2 section, mains power, CPU speed 83% of rated, only 0.9 GB RAM free. The whole Compose stack was up, without the monitoring containers and without load.
+
+| Sold seats | Run | Time |
+|---|---|---|
+| 24,903 | first after a start (also listed 3,131 missing seats) | 17.1s |
+| 24,903 | three runs, after one discarded | 9.7s / 14.7s / 8.7s |
+| 34,903 | restores 10,000 sales | 9.0s |
+| 34,903 | next three | 8.9s / **12.3s** / 8.4s (average 9.9s) |
+
+- **The 10s limit failed**, and it was already exceeded before the 10,000 seats were added.
+- **Most of the time is waiting for answers.** In one sampled run with 24,903 sold seats, reading Redis took about 8s, while Redis worked for about 0.1s (`INFO commandstats`: 24,903 `GET`, 24,903 `TTL`, 50 `SCAN`). `RedisInventory.allHolds` sends them one at a time.
+- **Times vary too much to say what 10,000 seats add:** the runs with more seats were not slower. Suspected: a busy laptop and a service that was still warming up.
+- A run with exactly 10,000 sold seats in total was not measured.
+
+### After reading Redis in batches (decision 035), same day
+
+Same script, database, machine and steps. CPU speed 88% of rated; 2.4 GB RAM free instead of 0.9, so the two measurements are not under identical conditions.
+
+| Sold seats | Run | Before | After |
+|---|---|---|---|
+| 24,903 | three runs, after one discarded | 9.7s / 14.7s / 8.7s | 0.73s / 0.75s / 0.69s |
+| 34,903 | restores 10,000 sales | 9.0s | 3.2s |
+| 34,903 | next three | 8.9s / 12.3s / 8.4s (average 9.9s) | 0.89s / 0.99s / 0.87s (average 0.92s) |
+
+- **Passes the 10s limit.** A later run is about 11 times faster.
+- Restoring is the slowest part now, because each seat is repaired by its own call.
+
+## M6: recovery from three failures on the running stack
+
+- **Date:** 2027-01-02
+- **Command:** `bash scripts/chaos.sh`, three times in a row, after one trial run (shown too)
+- **Load:** a new event per scenario, 50 orders placed at once (21 in the Redis scenario). This is a correctness check, not a load test.
+- **Machine:** same laptop, Docker version and VM as the M2 section, mains power, 2.6 GB RAM free at the start. The whole Compose stack was up; the monitoring containers ran only in the trial run.
+
+| | Trial | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|---|
+| booking-service killed: from the start command until all 50 orders were CONFIRMED | 46s | 47s | 47s | 47s |
+| 30% of payments declined: CONFIRMED / DECLINED | 31 / 19 | 36 / 14 | 35 / 15 | 39 / 11 |
+| Redis emptied: from Redis being ready until a free seat could be held | 17s | 16s | 18s | 18s |
+
+- In every scenario doubleHeld was 0, sold seats matched confirmed orders, and two more reconciler runs ended with no drift. No order was CONFIRMED yet when booking-service was killed.
+- **Most of the 46-47s is Kafka waiting for the dead consumer.** In the trial, booking-service was running after about 12s, but got its messages only 27s later. After a normal stop that took 3s. A killed consumer doesn't say goodbye, so Kafka waits for its session timeout (45s by default, counted from its last sign of life).
+- **The Redis time depends on when the next run starts, so the 16-18s above is not the worst case.** Runs are 30s apart, and the script always empties Redis at a similar point between two of them. Expect up to about 30s plus the run itself.
+- **The script can fail:** with `SEATRUSH_SWEEP_MS=3600000` and its starting check removed, the Redis scenario failed after 120s (last answer: 404).
+- The Redis scenario ran once more after a small cleanup in the script (it now deletes the discarded Redis volume): passed, 16s.
+- After the fix for bug 027 the Redis scenario passed again, in 19s.
+
+## M6: final benchmark, both designs
+
+- **Date:** 2027-01-02, commit `91b0dc5`
+- **Command:** `docker run --rm --network seatrush_default --env-file .env -e SERVICE=<baseline|inventory> -v "<repo>/loadtest:/scripts" grafana/k6 run --quiet --summary-trend-stats 'med,p(95),p(99),max' /scripts/flash-sale.js`
+- **Tool, machine, load:** k6 v2.4.0; same laptop, Docker version, VM size and load as the M3 section. Mains power, CPU speed 83-91% of rated and 1.0-1.7 GB RAM free in the middle of the runs. The whole Compose stack was up, without the monitoring containers.
+- **Order:** one discarded warm-up per design, then baseline 1, inventory 1, inventory 2, baseline 2, with 25s in between.
+
+| Metric | Baseline 1 | Baseline 2 | Inventory 1 | Inventory 2 |
+|---|---|---|---|---|
+| Correctness | sold 500, oversold 0 | sold 500, oversold 0 | held 500, doubleHeld 0 | held 500, doubleHeld 0 |
+| HTTP requests completed | 84,097 | 80,607 | 149,734 | 149,715 |
+| Average req/s | 1,344 | 1,290 | 2,480 | 2,481 |
+| 200 / 409 / 503 | 500 / 35,607 / 47,988 | 500 / 34,465 / 45,640 | 500 / 149,232 / 0 | 500 / 149,213 / 0 |
+| 503 rate | 57.1% | 56.6% | 0% | 0% |
+| Latency p50 | 2.05s | 2.04s | 1.33ms | 1.35ms |
+| Latency p95 | 2.46s | 2.64s | 12.2ms | 12.4ms |
+| Latency p99 | 2.78s | 2.98s | 42ms | 50ms |
+| Dropped iterations (never sent) | 65,867 | 69,361 | 231 | 257 |
+
+- Warm-ups (discarded): baseline p99 5.48s with 76% 503s; inventory p99 51ms. k6 exited 0 in all six runs.
+- **Every winning hold became a sale.** The 500 orders of each inventory run, warm-up included, ended CONFIRMED.
+- **Inventory is faster than in M3** (p99 294-477ms then). Suspected: since bug 021, buyers of a taken seat are refused by Redis and never reach MySQL. The laptop may also have been quieter: the baseline was faster than in M3 too.
+- **The M3 caveats still apply:** a hold does less work than a purchase, and inventory completed about 99.8% of what k6 offered, so its maximum is not measured.
+- A reconciler run took about 1.2s on average during the benchmark (17 runs).

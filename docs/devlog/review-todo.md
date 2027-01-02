@@ -53,7 +53,7 @@ Code I still need to read and be able to explain. Claude adds items after each t
 ## 2026-12-31: hang and audit fixes
 - [ ] The four `Dockerfile`s: what a carrier thread is, and why 16.
 - [ ] `HoldService.hold`: why the Redis check comes first, and why it isn't the real claim.
-- [ ] `HoldSweeper` and `free-stranded.lua`: why 60 seconds, and what still protects the sale if it is wrong.
+- [ ] `Reconciler.freeStranded` (was `HoldSweeper`) and `free-stranded.lua`: why 60 seconds, and what still protects the sale if it is wrong.
 - [ ] `PaymentWorker.runOnce`: `execute` compared with `submit`.
 - [ ] `docker-compose.yml`, health checks: what "unhealthy" does and doesn't do.
 
@@ -82,3 +82,34 @@ Code I still need to read and be able to explain. Claude adds items after each t
 ## M5 final review
 - [ ] `queue.lua`, last block: why the ticket's end is counted from the turn, and why it is set again on every poll (bug 026).
 - [ ] `docs/metrics.md`, "After the audit fix": why we also measured the old version.
+
+## M6 Task 1: reconciler
+- [ ] `Reconciler.reconcile`: the order of the steps, and why the seat list comes last.
+- [ ] `redis/restore.lua`: why a sale may replace another order, but a live hold may not.
+- [ ] `HoldRepository.findLiveHolds`: why sold seats are left out.
+- [ ] `ReconcilerIT.failedRepairKeepsSeatsUnclaimable`: the failure it imitates.
+
+## M6 Task 2: metrics
+- [ ] `Reconciler.run`: why the gauges and the timer are set only after a finished run.
+- [ ] `KafkaErrorConfig`: why the counter goes up after sending the message, not before.
+- [ ] `OrderMetrics`: when the count in MySQL runs, and what it costs.
+- [ ] `MetricsIT.failedRunIsNotCounted`: what would go wrong without it.
+
+## M6 Task 3: dashboard
+- [ ] `docker/prometheus/prometheus.yml`: why the targets are service names and not `localhost`.
+- [ ] `docker/grafana/dashboards/seatrush.json`: the two hold queries (`rate`, `histogram_quantile`), and why dead letters need `or vector(0)`.
+- [ ] `docker-compose.yml`: what the profile does, and why turning off Grafana's login form is not enough.
+- [ ] `docs/metrics.md`, "M6: cost of a reconciler run": where the time went, and why batches helped.
+- [ ] `RedisInventory.readHolds`: why the order of the answers matters, and why a pipeline is not a transaction.
+
+## M6 Task 4: chaos script
+- [ ] `scripts/chaos.sh`, `booking`: why it kills instead of stops, and what "killed too late" prevents.
+- [ ] `scripts/chaos.sh`, `redis`: why booking-service is stopped first, and why the volume name is compared.
+- [ ] `wait_for_no_drift`: why it waits for two more runs and not one.
+- [ ] `docs/metrics.md`, last section: why 16-18s is not the worst case.
+
+## M6 Task 5: final benchmark
+- [ ] `docs/metrics.md`, last section: what the comparison shows, and which two claims it can't support.
+
+## M6 branch review
+- [ ] `Reconciler.reconcile`: why incomplete seat lists are found first but restored last (bug 027).

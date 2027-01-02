@@ -2,7 +2,7 @@
 
 A ticketing backend for flash sales. It never sells the same seat twice, even when thousands of people click at once.
 
-I built it two ways to compare them. The first locks rows in MySQL. The second holds seats in Redis, then runs each order through payment and the final sale. Payments are mocked. The MySQL purchase and the Redis hold are load-tested; the full order flow is tested for correctness only.
+I built it two ways to compare them. The first locks rows in MySQL. The second holds seats in Redis, then runs each order through payment and the final sale. Payments are mocked. The MySQL purchase and the Redis hold are load-tested; the full order flow is tested for correctness, and its speed is not measured.
 
 ## How it works
 
@@ -14,7 +14,7 @@ I built it two ways to compare them. The first locks rows in MySQL. The second h
 
 Inventory and booking talk over Kafka. Each saves its messages in the same MySQL transaction as the data change (a transactional outbox), so a crash can't lose one.
 
-Buyers can take up to 4 seats per event, and requests carry an idempotency key so retries are safe. Diagrams are in [docs/architecture.md](docs/architecture.md), and known gaps in [docs/known-limitations.md](docs/known-limitations.md). A job that fully compares Redis with MySQL, and dashboards, are planned.
+Buyers can take up to 4 seats per event, and requests carry an idempotency key so retries are safe. Diagrams are in [docs/architecture.md](docs/architecture.md), and known gaps in [docs/known-limitations.md](docs/known-limitations.md). A job compares Redis with MySQL every 30 seconds and repairs Redis. A script breaks the running stack on purpose and checks that it recovers.
 
 ## Stack
 
@@ -51,6 +51,14 @@ curl -X POST -H "X-User-Id: u1" -H "Idempotency-Key: k1" -H "X-Admission-Token: 
 curl -H "X-User-Id: u1" localhost:8082/api/bookings/<orderRef>          # CONFIRMED after a few seconds
 ```
 
+## Dashboard
+
+```
+docker compose --profile monitoring up -d
+```
+
+Then open http://localhost:3000/d/seatrush (no login). It shows differences between Redis and MySQL and their repairs, messages waiting for Kafka, dead letters, unfinished orders, and hold requests. Prometheus collects the numbers every 5 seconds from inventory-service and booking-service. Both containers are optional, to save memory.
+
 ## API
 
 Every request needs the header `X-User-Id`. Purchase and hold also need `Idempotency-Key`, and hold needs `X-Admission-Token`.
@@ -77,15 +85,17 @@ For testing, both seat services have `POST .../events/{eventId}/seed?seats=N` an
 
 GitHub Actions runs both on every push and pull request.
 
+`bash scripts/chaos.sh` breaks the running stack in three ways and checks that it recovers: booking-service is killed mid-order, 30% of payments are declined, and Redis loses all its data. It takes about 5 minutes, runs only locally, and **empties the local Redis**. In four full runs, and two more of the Redis part, no seat was sold or held twice. All orders finished 46-47s after the restart command, and seats could be held again 16-19s after Redis came back.
+
 ## Load test
 
-Same k6 load on both designs, two runs each, on one laptop (2026-12-24):
+Same k6 load on both designs, two runs each after a warm-up, on one laptop (2027-01-02):
 
 | | MySQL locks (purchase) | Redis (hold) |
 |---|---|---|
 | Seats sold or held twice | 0 | 0 |
-| 503 responses | 71% | 0% |
-| p99 latency | 3.79s / 4.45s | 477ms / 294ms |
+| 503 responses | 57% | 0% |
+| p99 latency | 2.78s / 2.98s | 42ms / 50ms |
 
 A hold does less work than a purchase, so this compares how each design copes with the rush, and says nothing about the speed of a full order. The waiting room was tested for fairness with about 5,000 buyers per run. In ten runs nobody got in before their turn, and every attempt to hold a seat without a valid token was refused. Buyers can notice their turn a few seconds late, and later still right after the service starts.
 

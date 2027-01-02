@@ -1,0 +1,12 @@
+# 033: Prometheus and Grafana for dashboards
+- Date: 2027-01-02
+- Status: Accepted
+- Context: M6 must show drift, stuck orders and dead-letter messages, which today are visible only if someone looks for them.
+- Options considered:
+  - A. Micrometer with Prometheus and Grafana. Pro: in the original spec, and easy to explain, because Prometheus reads a metrics page on each service every few seconds. Con: 2 new containers, and 2 libraries (Spring Boot Actuator and Micrometer's Prometheus registry).
+  - B. Spring Boot 4's OpenTelemetry starter. Pro: vendor-neutral, and can trace one request across services. Con: more to explain, and tracing isn't an M6 goal.
+  - C. Only the metrics page. Pro: nothing extra to run. Con: no charts or history, so a recovery is hard to show.
+- Decision: A (chosen by the user).
+- Why (trade-offs): history and charts are the point, and tracing isn't needed yet.
+- Consequences: nobody is messaged when something goes wrong; a person has to look at the dashboard.
+- Interview angle: "Each service publishes its numbers, Prometheus collects them every few seconds, and Grafana draws them. I chart business signals, such as orders stuck in a state, and not only CPU."

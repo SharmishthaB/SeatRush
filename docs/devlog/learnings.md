@@ -95,3 +95,31 @@
 - **Compare old and new under the same conditions.** Numbers from an earlier session are not a fair "before". Same start, same warm-ups, then compare.
 - **Repeat before you claim.** Five runs suggested "at most 1,170 in 10s". Five more gave up to 1,417.
 - **An example secret must not work.** If the placeholder is long enough to be accepted, someone will run with it.
+
+## 2027-01-02: M6 Task 1, reconciler
+- **The order of a repair can protect you.** A seat can't be claimed until it is in the seat list. Restoring that list last means nobody can take a sold seat while the repair is running.
+- **Read the copy first, then the record.** The reconciler reads Redis before MySQL. The other way round, a hold made in between looks as if MySQL never saved it.
+- **Look again at the moment you change something.** What the job read is already a little old, so `restore.lua` checks the seat once more in the same atomic step.
+- **Not every difference should be repaired.** A seat sold in Redis but not in MySQL may be a sale that is halfway. The job counts it and leaves it alone.
+
+## 2027-01-02: M6 Task 2, metrics
+- **A gauge can be out of date without looking wrong.** It keeps its last value even if the job behind it has stopped. A count of finished runs shows whether to believe it.
+- **Register a metric before it happens.** Otherwise "never happened" and "not measured" look the same, because both are missing from the page. Dead letters are the exception here: that counter appears with the first message.
+- **Tests may not export metrics by default.** Spring Boot can switch that off in tests, so ours set `management.prometheus.metrics.export.enabled=true`, and the page works. Not tested without it.
+- **Check the power cable before blaming the code.** The full test run took over 10 minutes on battery, with the CPU at 1500 of 2600 MHz.
+
+## 2027-01-02: M6 Task 3, dashboard
+- **A round trip costs more than the work.** Redis needed about 0.1s for 50,000 small commands, but sending them one at a time took about 8s. Sending up to 1,000 at once (pipelining) cut a whole run from about 10s to about 1s.
+- **Inside a container, `localhost` is that container.** Prometheus reaches the services by their Compose names.
+- **Hiding a login form is not turning off logins.** Grafana's API also accepts a name and password (basic auth), and the default is admin/admin. We turned both off and checked that it is refused.
+- **Look at the data already there before measuring.** The database held 24,903 sold seats from old tests, so "10,000 sold seats" was really 34,903.
+
+## 2027-01-02: M6 Task 4, chaos script
+- **A crash is slower to recover from than a clean stop.** Kafka doesn't know that a killed consumer is gone. It waits for the session timeout before giving its messages to the next one.
+- **A check that passes must also be able to fail.** With the reconciler slowed to once an hour, the Redis scenario failed. Otherwise "it recovered" could mean "we never broke it".
+- **A repeated result can hide its own timing.** Redis recovered in 16-18s every time because the script always empties it at the same point between two reconciler runs, not because it always takes that long.
+- **Recreating a container can leave its old volume behind.** `--renew-anon-volumes` gives the new container an empty one, but doesn't delete the old one.
+
+## 2027-01-02: M6 branch review
+- **Don't mix old data with a fresh look.** The reconciler trusted what it had read, then checked Redis again at the end. A wipe in between made the two disagree, and the repair did harm (bug 027).
+- **Test your explanation before fixing.** A slow first call seemed to explain a failed timing test, but measuring showed it didn't (bug 028).

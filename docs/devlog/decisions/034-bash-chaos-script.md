@@ -1,0 +1,12 @@
+# 034: A bash script for chaos tests
+- Date: 2027-01-02
+- Status: Accepted
+- Context: M6 must show that the real stack recovers when a service dies, payments are declined, or Redis loses its data.
+- Options considered:
+  - A. A bash script that uses `docker compose kill`. Pro: no new tool, same style as `saga-smoke.sh`, and it tests the whole stack. Con: only whole-service failures, not slow networks.
+  - B. Toxiproxy in the Java tests. Pro: precise network faults, such as delays. Con: a new dependency, and it doesn't test the whole stack.
+  - C. Pumba. Pro: kills containers and adds network faults. Con: a new tool whose kill feature does little more than the script would.
+- Decision: A (chosen by the user).
+- Why (trade-offs): all three planned failures are whole-service failures, so a network tool would add little.
+- Consequences: slow networks between the running services stay untested.
+- Interview angle: "I kill a real container in the middle of real orders, start it again, and check that every order finished and no seat was sold twice."

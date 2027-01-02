@@ -32,6 +32,11 @@
 - [029: Sweep stranded holds](decisions/029-sweep-stranded-holds.md): a small job frees Redis holds that MySQL never recorded.
 - [030: Waiting room for fairness](decisions/030-waiting-room-for-fairness.md): load tests showed no overload to prevent, so M5 proves fair entry instead.
 - [031: Judge the queue, not the delay](decisions/031-judge-the-queue-not-the-delay.md): the fairness test checks the order strictly and only reports how late buyers notice.
+- [032: Repair Redis from MySQL](decisions/032-rebuild-redis-from-mysql.md): after Redis loses data, the scheduled job restores seats, sales and live holds.
+- [033: Prometheus and Grafana](decisions/033-prometheus-and-grafana.md): metrics from each service, collected every few seconds and drawn as charts.
+- [034: Bash chaos script](decisions/034-bash-chaos-script.md): kills real containers with Docker Compose, without a new tool.
+- [035: Read Redis in batches](decisions/035-read-redis-in-batches.md): pipelining, because the reconciler spent nearly all its time waiting for single answers.
+- [036: Keep Kafka's session timeout](decisions/036-keep-kafka-session-timeout.md): orders wait about 45s after a crash, but a slow service isn't mistaken for a dead one.
 
 ## Bugs
 - [001: JAVA_HOME points to deleted JDK](bugs/001-java-home-points-to-deleted-jdk.md): Maven Wrapper couldn't find Java; fixed system variable.
@@ -60,6 +65,8 @@
 - [024: Seat commands gave up too early](bugs/024-seat-commands-gave-up-too-early.md): retried for 5 minutes instead of 1.
 - [025: A made-up event could skip the queue](bugs/025-fake-event-skipped-the-queue.md): two inputs gave the same Redis key; `}` is refused in event IDs.
 - [026: Turns could be saved up](bugs/026-turns-could-be-saved-up.md): buyers who stayed away could all come in at once; tickets now end 5 minutes after their turn.
+- [027: Redis emptied during a reconciler run](bugs/027-wipe-during-a-reconciler-run.md): the seat list came back without the sales; it is now checked before the holds are read.
+- [028: Timing test failed on a busy laptop](bugs/028-timing-test-failed-on-a-busy-laptop.md): the limit was too close to the timeout; it now checks the real requirement.
 
 ## Other
 - [review-todo.md](review-todo.md): code the owner still has to review.

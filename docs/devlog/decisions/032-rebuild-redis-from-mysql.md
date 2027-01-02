@@ -1,0 +1,12 @@
+# 032: Repair Redis from MySQL after data loss
+- Date: 2027-01-02
+- Status: Accepted (not built yet; extends 029)
+- Context: `HoldSweeper` only frees seats that Redis holds and MySQL never saved. Nothing puts data back into Redis. From reading the code (not tested yet): if Redis loses everything, every seat returns "not found" and waiting orders are rejected. If it comes back from an old snapshot, a held or sold seat can be held again, although MySQL still refuses a second sale.
+- Options considered:
+  - A. The scheduled job also restores seats, sold seats and live holds from MySQL. Pro: extends the existing job, and recovers even if the Redis disk is lost. Con: until the next run (about 30s) buyers see errors, or two may hold one seat.
+  - B. A, and refuse new holds until the repair finishes. Pro: no new holds on a wiped Redis. Con: more code on the busiest path, and it doesn't notice an old snapshot.
+  - C. Redis writes a log to disk (AOF), and the job only reports differences. Pro: least code, and a crash usually loses about 1s of data. Con: can't recover if the disk data is lost.
+- Decision: A (chosen by the user).
+- Why (trade-offs): MySQL already has the durable record of every seat, sale and hold, so Redis can be rebuilt. The final MySQL update still guards the sale during the gap.
+- Consequences: some waiting orders can be rejected before the repair runs. A chaos test must measure the recovery time.
+- Interview angle: "Redis is the fast copy and MySQL is the record. If Redis loses its data, a job rebuilds it, and the final sale is guarded in MySQL meanwhile, so the cost is a short disruption and not a seat sold twice."

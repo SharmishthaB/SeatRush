@@ -2,6 +2,7 @@ package dev.seatrush.inventory;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -16,6 +17,14 @@ interface HoldRepository extends JpaRepository<Hold, String> {
 
     @Query("SELECT h.orderRef FROM Hold h WHERE h.orderRef IN :orderRefs")
     Set<String> findSavedOrderRefs(Collection<String> orderRefs);
+
+    /** Without sold seats: the buyer's hold row stays live for a while after the sale. */
+    @Query("""
+            SELECT new dev.seatrush.inventory.SeatOwner(h.eventId, h.seatId, h.orderRef, h.userId, h.expiresAt)
+            FROM Hold h JOIN Seat s ON s.id = h.seatId
+            WHERE h.expiresAt > :now AND s.soldOrderRef IS NULL
+            """)
+    List<SeatOwner> findLiveHolds(Instant now);
 
     long countByEventId(String eventId);
 
