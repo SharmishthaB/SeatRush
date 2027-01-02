@@ -142,3 +142,8 @@
 ## M5 final review (bug 026)
 - **Q: Does your waiting room really let in only 100 buyers per second?** A: Turns pass at exactly that rate, but buyers notice them unevenly, so the busiest 10 seconds had up to 1,417 entries instead of 1,000. People can also be up to 5 minutes late for their turn. It controls the average, not every second.
 - **Q: A change made your numbers worse. What did you do?** A: I measured the old version the same way before blaming the change. It was no better, so my first runs had simply been calmer. I corrected the claim instead of keeping the better number.
+
+## M6 Task 1: reconciler
+- **Q: Redis comes back empty in the middle of a sale. What do buyers see?** A: "Not found" for every seat, because the seat list is gone too. The next run, at most about 30 seconds later, restores sales, then live holds, then the list. Orders confirmed in that gap are rejected and their payments cancelled.
+- **Q: Why not just turn on Redis persistence?** A: It would make losing data rarer, and I could add it. But a log on disk can be lost as well, and it can't fix other differences between the two stores. Rebuilding from MySQL covers both.
+- **Q: What if two copies of the job run at once?** A: Nothing breaks. Each repair is one atomic script that first checks if the seat is already right, so the second copy finds nothing to do. It only wastes work.

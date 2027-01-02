@@ -95,3 +95,9 @@
 - **Compare old and new under the same conditions.** Numbers from an earlier session are not a fair "before". Same start, same warm-ups, then compare.
 - **Repeat before you claim.** Five runs suggested "at most 1,170 in 10s". Five more gave up to 1,417.
 - **An example secret must not work.** If the placeholder is long enough to be accepted, someone will run with it.
+
+## 2027-01-02: M6 Task 1, reconciler
+- **The order of a repair can protect you.** A seat can't be claimed until it is in the seat list. Restoring that list last means nobody can take a sold seat while the repair is running.
+- **Read the copy first, then the record.** The reconciler reads Redis before MySQL. The other way round, a hold made in between looks as if MySQL never saved it.
+- **Look again at the moment you change something.** What the job read is already a little old, so `restore.lua` checks the seat once more in the same atomic step.
+- **Not every difference should be repaired.** A seat sold in Redis but not in MySQL may be a sale that is halfway. The job counts it and leaves it alone.

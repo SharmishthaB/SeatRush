@@ -9,8 +9,11 @@ Honest list of shortcuts, gaps, and what I would do next.
 - **Load test is single-machine.** k6 and the service share one 4-CPU Docker VM, and k6 could not reach its 5,000 req/s target (VU cap).
 
 ## Inventory service (M3)
-- **Redis and MySQL can disagree for up to 5 minutes.** If the process dies between the Redis claim and the MySQL write, the seat stays blocked until the TTL frees it. The same happens after a MySQL error whose outcome is unknown (decision 018). A job now frees seats that were never saved after about 60-90s (decision 029); the full reconciler is M6.
-- **Losing Redis data loses the live holds.** Compose gives Redis no volume, and nothing rebuilds holds or seat lists from MySQL. A held seat could then be claimed again once seats are re-seeded. A sold seat can't be sold twice, because MySQL refuses the second sale, but the losing order still counts towards that buyer's 4-seat limit.
+- **Redis and MySQL can disagree for a while.** If the process dies between the Redis claim and the MySQL write, or MySQL's answer is lost (decision 018), the seat stays blocked. The reconciler frees it after about 60-90s (decision 029).
+- **After Redis loses its data, holds stop until the repair.** Compose gives Redis no named volume. The reconciler restores seats, sales and live holds from MySQL (decision 032), but runs only every 30s. Until then buyers get "not found", and an order confirmed in that gap is rejected. The recovery time on the real stack is not measured yet.
+- **An old Redis snapshot can let two people hold one seat.** The reconciler only counts this, because Redis already gave the seat to the newer buyer. MySQL still refuses a second sale. If the losing order had already been confirmed in Redis, the seat counts towards that buyer's 4-seat limit for good.
+- **A released seat can be blocked again for up to 5 minutes.** This needs the release to happen while the reconciler is restoring that same hold.
+- **Every reconciler run reads every sold seat of every event.** Events have no end date, so the work only grows. Not measured yet.
 - **A freed stranded seat still counts for its buyer.** Their 4-seat limit includes it until the hold's 5 minutes are over.
 - **Outbox delivery is at-least-once and can reorder after a partial failure.** booking-service and inventory-service ignore repeats. Sent rows are never deleted.
 - **Maximum throughput is not measured.** The load test averages about 2,500 req/s, and the service completed about 95-97% of it.

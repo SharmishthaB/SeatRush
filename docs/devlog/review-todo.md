@@ -53,7 +53,7 @@ Code I still need to read and be able to explain. Claude adds items after each t
 ## 2026-12-31: hang and audit fixes
 - [ ] The four `Dockerfile`s: what a carrier thread is, and why 16.
 - [ ] `HoldService.hold`: why the Redis check comes first, and why it isn't the real claim.
-- [ ] `HoldSweeper` and `free-stranded.lua`: why 60 seconds, and what still protects the sale if it is wrong.
+- [ ] `Reconciler.freeStranded` (was `HoldSweeper`) and `free-stranded.lua`: why 60 seconds, and what still protects the sale if it is wrong.
 - [ ] `PaymentWorker.runOnce`: `execute` compared with `submit`.
 - [ ] `docker-compose.yml`, health checks: what "unhealthy" does and doesn't do.
 
@@ -82,3 +82,9 @@ Code I still need to read and be able to explain. Claude adds items after each t
 ## M5 final review
 - [ ] `queue.lua`, last block: why the ticket's end is counted from the turn, and why it is set again on every poll (bug 026).
 - [ ] `docs/metrics.md`, "After the audit fix": why we also measured the old version.
+
+## M6 Task 1: reconciler
+- [ ] `Reconciler.reconcile`: the order of the steps, and why the seat list comes last.
+- [ ] `redis/restore.lua`: why a sale may replace another order, but a live hold may not.
+- [ ] `HoldRepository.findLiveHolds`: why sold seats are left out.
+- [ ] `ReconcilerIT.failedRepairKeepsSeatsUnclaimable`: the failure it imitates.

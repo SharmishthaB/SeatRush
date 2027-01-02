@@ -133,7 +133,7 @@ flowchart LR
 - **HoldController**: checks the input (400), the admission token (403), then the limit of 10 requests per user and event in 10 seconds (429). A buyer without a token never reaches Redis or MySQL.
 - **HoldService**: seat already taken? (Redis) → idempotency lookup → Redis claim → save. Losing buyers never reach MySQL (bug 021). It frees the seat only if the save certainly didn't happen; otherwise the 5-minute TTL does (decisions 013, 018).
 - **RedisInventory**: runs `claim.lua` / `release.lua`. One script checks the seat, checks the 4-seat limit and sets the hold, so nothing can run in between.
-- **HoldSweeper**: every 30s, frees seats held in Redis for over 60s that MySQL never recorded (decision 029).
+- **Reconciler**: every 30s, compares Redis with MySQL and corrects Redis. It frees seats held for over 60s that MySQL never recorded (decision 029), then restores missing sales, live holds and, last, the seat list with `restore.lua` (decision 032). A seat can't be claimed until it is listed, so nobody can take a sold seat during the repair.
 - **HoldStore**: writes the hold and its outbox row in one MySQL transaction.
 - **SeatCommandListener / SeatSaleService**: on `ConfirmSeat`, checks for a repeat in MySQL, runs `confirm.lua` (removes the hold's expiry), then sells the seat with a conditional update. That update is the final guard: it works only if nobody has bought the seat. On `ReleaseSeat`, ends the hold in MySQL, then frees it in Redis (bug 016).
 - **OutboxRelay** (in `common`, shared with booking-service, decision 022): sends unsent rows to Kafka, at-least-once (decision 015). Repeats while batches are full, and puts the event type in an `eventType` header (decision 019). Uses READ COMMITTED and one 2s deadline per batch, so a slow Kafka doesn't block new holds (bug 010).
@@ -175,4 +175,4 @@ Port 8083. A mock card gateway with authorize, capture and cancel. The order num
 All use `eventId` as the key, so one concert's messages stay in order.
 
 ## Planned (not built)
-Reconciler, chaos tests and dashboards (M6). See `docs/superpowers/specs/2026-11-24-seatrush-design.md`.
+Dashboards and chaos tests (rest of M6). See `docs/superpowers/specs/2027-01-02-seatrush-m6-recovery-design.md`.

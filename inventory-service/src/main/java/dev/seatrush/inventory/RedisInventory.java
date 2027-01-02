@@ -26,6 +26,8 @@ public class RedisInventory {
             RedisScript.of(new ClassPathResource("redis/release.lua"), Long.class);
     private static final RedisScript<Long> FREE_STRANDED =
             RedisScript.of(new ClassPathResource("redis/free-stranded.lua"), Long.class);
+    private static final RedisScript<String> RESTORE =
+            RedisScript.of(new ClassPathResource("redis/restore.lua"), String.class);
 
     private final StringRedisTemplate redis;
     private final long holdTtlSeconds;
@@ -39,8 +41,9 @@ public class RedisInventory {
         this.userLimit = userLimit;
     }
 
-    public void addSeats(String eventId, List<String> seatIds) {
-        redis.opsForSet().add(seatsKey(eventId), seatIds.toArray(String[]::new));
+    /** Returns how many were missing. */
+    public long addSeats(String eventId, List<String> seatIds) {
+        return redis.opsForSet().add(seatsKey(eventId), seatIds.toArray(String[]::new));
     }
 
     /** A quick look, not a claim: the seat can still be taken before claim() runs. */
@@ -66,20 +69,36 @@ public class RedisInventory {
         redis.execute(RELEASE, List.of(holdKey(eventId, seatId), userKey(eventId, userId)), orderRef, seatId);
     }
 
-    /** Hold key to order number, for every event. Sold seats have no expiry, so they are left out. */
-    // shortcut: one or two Redis calls per held or sold seat; keep a sorted set of open holds when there are too many to scan.
-    Map<String, String> unsoldHoldsOlderThan(Duration age) {
-        Map<String, String> old = new HashMap<>();
+    /** secondsLeft is -1 for a sold seat, which has no expiry. */
+    record RedisHold(String orderRef, long secondsLeft) {
+        boolean sold() { return secondsLeft == -1; }
+    }
+
+    /** Every held or sold seat of every event, by key. */
+    // shortcut: two Redis calls per held or sold seat; keep a sorted set of open holds when there are too many to scan.
+    Map<String, RedisHold> allHolds() {
+        Map<String, RedisHold> all = new HashMap<>();
         try (Cursor<String> keys = redis.scan(ScanOptions.scanOptions().match("hold:{*").count(1000).build())) {
             while (keys.hasNext()) {
                 String key = keys.next();
-                long secondsLeft = redis.getExpire(key);
-                if (secondsLeft < 0 || secondsLeft > holdTtlSeconds - age.toSeconds()) continue; // sold, gone or too young
                 String orderRef = redis.opsForValue().get(key);
-                if (orderRef != null) old.put(key, orderRef);
+                long secondsLeft = redis.getExpire(key);
+                if (orderRef != null && secondsLeft != -2) all.put(key, new RedisHold(orderRef, secondsLeft)); // -2 = just ended
             }
         }
-        return old;
+        return all;
+    }
+
+    /** Puts a sale or live hold back: OK if nothing was wrong, RESTORED, or CONFLICT if a newer buyer holds the seat. */
+    String restore(SeatOwner owner) {
+        String end = owner.expiresAt() == null ? "sold" : String.valueOf(owner.expiresAt().toEpochMilli());
+        return redis.execute(RESTORE,
+                List.of(holdKey(owner.eventId(), owner.seatId()), userKey(owner.eventId(), owner.userId())),
+                owner.orderRef(), owner.seatId(), end);
+    }
+
+    long countSeats(String eventId) {
+        return redis.opsForSet().size(seatsKey(eventId));
     }
 
     /** False if the hold ended, was sold or now belongs to another order. */
@@ -104,6 +123,6 @@ public class RedisInventory {
     }
 
     private static String seatsKey(String eventId) { return "seats:{" + eventId + "}"; }
-    private static String holdKey(String eventId, String seatId) { return "hold:{" + eventId + "}:" + seatId; }
+    static String holdKey(String eventId, String seatId) { return "hold:{" + eventId + "}:" + seatId; }
     private static String userKey(String eventId, String userId) { return "user:{" + eventId + "}:" + userId; }
 }

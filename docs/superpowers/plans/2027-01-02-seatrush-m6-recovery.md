@@ -93,9 +93,9 @@ if latest ~= 'inf' then redis.call('PEXPIREAT', KEYS[2], latest) end -- a list w
 return 'RESTORED'
 ```
 
-- [ ] **Step 1:** Settle the uncommitted files with the user, then, with their OK, `git fetch` and create branch `m6-recovery` from `origin/main`. Check that `origin/main` contains M5 (`git merge-base --is-ancestor a8c0239 origin/main`).
-- [ ] **Step 2:** `git mv` `HoldSweeper` and `HoldSweeperIT` to the new names. In `ReconcilerIT`, set `seatrush.sweep-ms=3600000`, and before each test run `FLUSHALL` and delete all rows from `hold` and `seat`, so counts belong to one test. Keep the four existing tests, calling `reconcile()`.
-- [ ] **Step 3:** Add the new tests. Setup: seats saved in MySQL and Redis, holds made with `claim` and `HoldStore.save`, sales with `confirm` and an `UPDATE seat`. "Wipe" means `FLUSHALL`. A claim by bob checks the result.
+- [x] **Step 1:** Settle the uncommitted files with the user, then, with their OK, `git fetch` and create branch `m6-recovery` from `origin/main`. Check that `origin/main` contains M5 (`git merge-base --is-ancestor a8c0239 origin/main`).
+- [x] **Step 2:** `git mv` `HoldSweeper` and `HoldSweeperIT` to the new names. In `ReconcilerIT`, set `seatrush.sweep-ms=3600000`, and before each test run `FLUSHALL` and delete all rows from `hold` and `seat`, so counts belong to one test. Keep the four existing tests, calling `reconcile()`.
+- [x] **Step 3:** Add the new tests. Setup: seats saved in MySQL and Redis, holds made with `claim` and `HoldStore.save`, sales with `confirm` and an `UPDATE seat`. "Wipe" means `FLUSHALL`. A claim by bob checks the result.
   - `soldSeatIsRestoredAfterAWipe`: bob gets `TAKEN`; the hold key's TTL is -1; `SALE_MISSING` is 1.
   - `saleMissingFromAnOldSnapshotIsRestored`: parameterized: the key is missing, still has a TTL, or names another order → it names the MySQL order, TTL -1.
   - `liveHoldIsRestoredWithItsOriginalEnd`: a hold with 100s left → bob gets `TAKEN`, and `PEXPIRETIME` equals the row's `expires_at` in ms.
@@ -108,11 +108,11 @@ return 'RESTORED'
   - `seatCountLastsUntilTheLatestHoldEnds`: holds ending in 100s and 200s, both insertion orders → the `user:` key's `PEXPIRETIME` equals the later end.
   - `saleOnlyInRedisIsCountedNotChanged`: `confirm` without MySQL → `SOLD_ONLY_IN_REDIS` is 1 and the key is unchanged.
   - `secondRunFindsNothing`: a wipe with sold, held and free seats; run twice → every count is 0 the second time.
-- [ ] **Step 4:** `.\mvnw.cmd -B -pl inventory-service -am verify` → fails to compile.
-- [ ] **Step 5:** Implement.
-- [ ] **Step 6:** Same command → passes. Report the counts.
-- [ ] **Step 7:** Move step 6 of the run (the seat list) to the front, watch `failedRepairKeepsSeatsUnclaimable` fail, and move it back.
-- [ ] **Step 8:** Update the `HoldSweeper` entry in `docs/architecture.md`, the M3 and M4 entries in `known-limitations.md` that M6 changes, and `learnings.md` and `qa.md`. Ask to commit: `feat: repair Redis from MySQL after data loss`.
+- [x] **Step 4:** `.\mvnw.cmd -B -pl inventory-service -am verify` → fails to compile.
+- [x] **Step 5:** Implement.
+- [x] **Step 6:** Same command → passes. Report the counts.
+- [x] **Step 7:** Move step 6 of the run (the seat list) to the front, watch `failedRepairKeepsSeatsUnclaimable` fail, and move it back.
+- [x] **Step 8:** Update the `HoldSweeper` entry in `docs/architecture.md`, the M3 and M4 entries in `known-limitations.md` that M6 changes, and `learnings.md` and `qa.md`. Ask to commit: `feat: repair Redis from MySQL after data loss`.
 
 ### Task 2: Metrics
 
