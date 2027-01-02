@@ -1,7 +1,9 @@
 package dev.seatrush.inventory;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +11,7 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -28,6 +31,8 @@ public class RedisInventory {
             RedisScript.of(new ClassPathResource("redis/free-stranded.lua"), Long.class);
     private static final RedisScript<String> RESTORE =
             RedisScript.of(new ClassPathResource("redis/restore.lua"), String.class);
+
+    static final int READ_BATCH = 1000;
 
     private final StringRedisTemplate redis;
     private final long holdTtlSeconds;
@@ -75,18 +80,38 @@ public class RedisInventory {
     }
 
     /** Every held or sold seat of every event, by key. */
-    // shortcut: two Redis calls per held or sold seat; keep a sorted set of open holds when there are too many to scan.
+    // shortcut: reads every held or sold seat; keep a sorted set of open holds when there are too many to scan.
     Map<String, RedisHold> allHolds() {
         Map<String, RedisHold> all = new HashMap<>();
-        try (Cursor<String> keys = redis.scan(ScanOptions.scanOptions().match("hold:{*").count(1000).build())) {
+        List<String> batch = new ArrayList<>();
+        try (Cursor<String> keys = redis.scan(ScanOptions.scanOptions().match("hold:{*").count(READ_BATCH).build())) {
             while (keys.hasNext()) {
-                String key = keys.next();
-                String orderRef = redis.opsForValue().get(key);
-                long secondsLeft = redis.getExpire(key);
-                if (orderRef != null && secondsLeft != -2) all.put(key, new RedisHold(orderRef, secondsLeft)); // -2 = just ended
+                batch.add(keys.next());
+                if (batch.size() == READ_BATCH) {
+                    readHolds(batch, all);
+                    batch.clear();
+                }
             }
         }
+        readHolds(batch, all);
         return all;
+    }
+
+    /** Pipelined: sends every command before reading the answers, because waiting for each one took seconds (decision 035). */
+    private void readHolds(List<String> keys, Map<String, RedisHold> into) {
+        List<Object> answers = redis.executePipelined((RedisCallback<Object>) connection -> {
+            for (String key : keys) {
+                byte[] raw = key.getBytes(StandardCharsets.UTF_8);
+                connection.stringCommands().get(raw);
+                connection.keyCommands().ttl(raw);
+            }
+            return null; // required: the answers come from executePipelined
+        });
+        for (int i = 0; i < keys.size(); i++) { // two answers per key, in the order they were asked
+            String orderRef = (String) answers.get(2 * i);
+            long secondsLeft = (Long) answers.get(2 * i + 1);
+            if (orderRef != null && secondsLeft != -2) into.put(keys.get(i), new RedisHold(orderRef, secondsLeft)); // -2 = just ended
+        }
     }
 
     /** Puts a sale or live hold back: OK if nothing was wrong, RESTORED, or CONFLICT if a newer buyer holds the seat. */

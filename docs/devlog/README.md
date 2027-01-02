@@ -35,6 +35,7 @@
 - [032: Repair Redis from MySQL](decisions/032-rebuild-redis-from-mysql.md): after Redis loses data, the scheduled job restores seats, sales and live holds.
 - [033: Prometheus and Grafana](decisions/033-prometheus-and-grafana.md): metrics from each service, collected every few seconds and drawn as charts.
 - [034: Bash chaos script](decisions/034-bash-chaos-script.md): kills real containers with Docker Compose, without a new tool.
+- [035: Read Redis in batches](decisions/035-read-redis-in-batches.md): pipelining, because the reconciler spent nearly all its time waiting for single answers.
 
 ## Bugs
 - [001: JAVA_HOME points to deleted JDK](bugs/001-java-home-points-to-deleted-jdk.md): Maven Wrapper couldn't find Java; fixed system variable.

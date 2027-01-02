@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -108,6 +109,24 @@ class ReconcilerIT {
     /** Looks as if the hold was made that long ago. */
     private void age(String seatId, Duration age) {
         redis.expire(holdKey(seatId), Duration.ofSeconds(inventory.holdTtlSeconds()).minus(age));
+    }
+
+    @Test
+    void allHoldsReadsEveryBatchAndKeepsAnswersTogether() {
+        int count = RedisInventory.READ_BATCH + 5; // the last batch is not full
+        for (int i = 0; i < count; i++) {
+            if (i % 2 == 0) redis.opsForValue().set(holdKey("s" + i), "order-" + i);
+            else redis.opsForValue().set(holdKey("s" + i), "order-" + i, Duration.ofSeconds(300));
+        }
+
+        Map<String, RedisInventory.RedisHold> all = inventory.allHolds();
+
+        assertThat(all).hasSize(count);
+        for (int i = 0; i < count; i++) {
+            RedisInventory.RedisHold hold = all.get(holdKey("s" + i));
+            assertThat(hold.orderRef()).isEqualTo("order-" + i);
+            assertThat(hold.sold()).isEqualTo(i % 2 == 0);
+        }
     }
 
     // Held in Redis, never saved in MySQL (bug 022)

@@ -13,7 +13,7 @@ Honest list of shortcuts, gaps, and what I would do next.
 - **After Redis loses its data, holds stop until the repair.** Compose gives Redis no named volume. The reconciler restores seats, sales and live holds from MySQL (decision 032), but runs only every 30s. Until then buyers get "not found", and an order confirmed in that gap is rejected. The recovery time on the real stack is not measured yet.
 - **An old Redis snapshot can let two people hold one seat.** The reconciler only counts this, because Redis already gave the seat to the newer buyer. MySQL still refuses a second sale. If the losing order had already been confirmed in Redis, the seat counts towards that buyer's 4-seat limit for good.
 - **A released seat can be blocked again for up to 5 minutes.** This needs the release to happen while the reconciler is restoring that same hold.
-- **Every reconciler run reads every sold seat of every event.** Events have no end date, so the work only grows. Not measured yet.
+- **Every reconciler run reads every sold seat of every event.** Events have no end date, so the work only grows. With 34,903 sold seats a run took about 0.9s, and 3.2s when it had to restore 10,000 of them (`docs/metrics.md`). Larger amounts are not measured.
 - **A freed stranded seat still counts for its buyer.** Their 4-seat limit includes it until the hold's 5 minutes are over.
 - **Outbox delivery is at-least-once and can reorder after a partial failure.** booking-service and inventory-service ignore repeats. Sent rows are never deleted.
 - **Maximum throughput is not measured.** The load test averages about 2,500 req/s, and the service completed about 95-97% of it.

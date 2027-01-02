@@ -270,3 +270,36 @@ Same command, machine and settings as above. The first measured run with the fix
 - In every run nobody was early or told to wait after their turn, everyone who joined got in, and doubleHeld was 0.
 - k6 started fewer buyers in some runs (4,550-5,003), because the laptop was busy. CPU speed was 64-74% of rated, free RAM 1.3-2.2 GB.
 - Warm-ups (discarded): up to 1,674 entries in 10s, and 17 to 122 failed holds in the first run after each start.
+
+## M6: cost of a reconciler run (over the 10s limit)
+
+- **Date:** 2027-01-02
+- **Question:** how long does one run take with 10,000 more sold seats? The M6 plan says to stop if a later run takes over 10s.
+- **Tool:** a throwaway script that read `seatrush_reconciler_run_seconds_sum` and `_count` twice per second. Runs start every 30s.
+- **Dataset:** the database already held 29,749 seats in 73 events, 24,903 of them sold. We seeded one event with 10,000 seats and marked them sold in MySQL only, so 34,903 were sold in total. It was deleted afterwards.
+- **Machine:** same laptop, Docker version and VM as the M2 section, mains power, CPU speed 83% of rated, only 0.9 GB RAM free. The whole Compose stack was up, without the monitoring containers and without load.
+
+| Sold seats | Run | Time |
+|---|---|---|
+| 24,903 | first after a start (also listed 3,131 missing seats) | 17.1s |
+| 24,903 | three runs, after one discarded | 9.7s / 14.7s / 8.7s |
+| 34,903 | restores 10,000 sales | 9.0s |
+| 34,903 | next three | 8.9s / **12.3s** / 8.4s (average 9.9s) |
+
+- **The 10s limit failed**, and it was already exceeded before the 10,000 seats were added.
+- **Most of the time is waiting for answers.** In one sampled run with 24,903 sold seats, reading Redis took about 8s, while Redis worked for about 0.1s (`INFO commandstats`: 24,903 `GET`, 24,903 `TTL`, 50 `SCAN`). `RedisInventory.allHolds` sends them one at a time.
+- **Times vary too much to say what 10,000 seats add:** the runs with more seats were not slower. Suspected: a busy laptop and a service that was still warming up.
+- A run with exactly 10,000 sold seats in total was not measured.
+
+### After reading Redis in batches (decision 035), same day
+
+Same script, database, machine and steps. CPU speed 88% of rated; 2.4 GB RAM free instead of 0.9, so the two measurements are not under identical conditions.
+
+| Sold seats | Run | Before | After |
+|---|---|---|---|
+| 24,903 | three runs, after one discarded | 9.7s / 14.7s / 8.7s | 0.73s / 0.75s / 0.69s |
+| 34,903 | restores 10,000 sales | 9.0s | 3.2s |
+| 34,903 | next three | 8.9s / 12.3s / 8.4s (average 9.9s) | 0.89s / 0.99s / 0.87s (average 0.92s) |
+
+- **Passes the 10s limit.** A later run is about 11 times faster.
+- Restoring is the slowest part now, because each seat is repaired by its own call.
