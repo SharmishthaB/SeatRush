@@ -178,6 +178,19 @@ inventory-service and booking-service publish `/actuator/prometheus` (decision 0
 | `seatrush_orders` | unfinished and CAPTURE_FAILED orders, by status |
 | `http_server_requests_seconds` | built in: count and time of requests |
 
+### Dashboard
+
+```mermaid
+flowchart LR
+    I[inventory-service] -->|metrics page| P[(Prometheus :9090)]
+    B[booking-service] -->|metrics page| P
+    P -->|queries| G[Grafana :3000]
+```
+
+Prometheus fetches both pages every 5s and keeps the history; Grafana draws it. Both start only with `--profile monitoring`. The data source and the dashboard are files in `docker/`, so a new clone shows the same charts. Viewing needs no login, and nobody can log in to edit.
+
+Read "Drift found" together with "Reconciler runs finished": if no runs finish, the drift number is old.
+
 ## Kafka topics
 
 | Topic | From, to | Messages |
@@ -189,4 +202,4 @@ inventory-service and booking-service publish `/actuator/prometheus` (decision 0
 All use `eventId` as the key, so one concert's messages stay in order.
 
 ## Planned (not built)
-Dashboards and chaos tests (rest of M6). See `docs/superpowers/specs/2027-01-02-seatrush-m6-recovery-design.md`.
+Chaos tests (rest of M6). See `docs/superpowers/specs/2027-01-02-seatrush-m6-recovery-design.md`.

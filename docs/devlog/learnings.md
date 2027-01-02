@@ -107,3 +107,9 @@
 - **Register a metric before it happens.** Otherwise "never happened" and "not measured" look the same, because both are missing from the page. Dead letters are the exception here: that counter appears with the first message.
 - **Tests may not export metrics by default.** Spring Boot can switch that off in tests, so ours set `management.prometheus.metrics.export.enabled=true`, and the page works. Not tested without it.
 - **Check the power cable before blaming the code.** The full test run took over 10 minutes on battery, with the CPU at 1500 of 2600 MHz.
+
+## 2027-01-02: M6 Task 3, dashboard
+- **A round trip costs more than the work.** Redis needed about 0.1s for 50,000 small commands, but sending them one at a time took about 8s. Sending up to 1,000 at once (pipelining) cut a whole run from about 10s to about 1s.
+- **Inside a container, `localhost` is that container.** Prometheus reaches the services by their Compose names.
+- **Hiding a login form is not turning off logins.** Grafana's API also accepts a name and password (basic auth), and the default is admin/admin. We turned both off and checked that it is refused.
+- **Look at the data already there before measuring.** The database held 24,903 sold seats from old tests, so "10,000 sold seats" was really 34,903.

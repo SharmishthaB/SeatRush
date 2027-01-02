@@ -94,3 +94,10 @@ Code I still need to read and be able to explain. Claude adds items after each t
 - [ ] `KafkaErrorConfig`: why the counter goes up after sending the message, not before.
 - [ ] `OrderMetrics`: when the count in MySQL runs, and what it costs.
 - [ ] `MetricsIT.failedRunIsNotCounted`: what would go wrong without it.
+
+## M6 Task 3: dashboard
+- [ ] `docker/prometheus/prometheus.yml`: why the targets are service names and not `localhost`.
+- [ ] `docker/grafana/dashboards/seatrush.json`: the two hold queries (`rate`, `histogram_quantile`), and why dead letters need `or vector(0)`.
+- [ ] `docker-compose.yml`: what the profile does, and why turning off Grafana's login form is not enough.
+- [ ] `docs/metrics.md`, "M6: cost of a reconciler run": where the time went, and why batches helped.
+- [ ] `RedisInventory.readHolds`: why the order of the answers matters, and why a pipeline is not a transaction.

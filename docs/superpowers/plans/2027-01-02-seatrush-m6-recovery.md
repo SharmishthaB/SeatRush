@@ -155,16 +155,16 @@ return 'RESTORED'
 - Consumes: metric names from Task 2.
 - Produces: `docker compose --profile monitoring up -d` starts Prometheus on 9090 and Grafana on 3000.
 
-- [ ] **Step 1:** Write `prometheus.yml`: `scrape_interval: 5s`, `metrics_path: /actuator/prometheus`, jobs `inventory-service` (`inventory-service:8081`) and `booking-service` (`booking-service:8082`).
-- [ ] **Step 2:** Write the two Grafana provisioning files and `seatrush.json`, with the seven panels from the spec's Part 2 table. Hold panels filter on `job="inventory-service"` and `uri="/api/inventory/events/{eventId}/seats/{seatId}/hold"`; p99 uses `histogram_quantile(0.99, ...)` over 1 minute. Dead letters use `or vector(0)`, because that counter appears only after the first message.
-- [ ] **Step 3:** Add both containers to `docker-compose.yml` with `profiles: [monitoring]`, 127.0.0.1 ports and read-only mounts. Grafana: `GF_AUTH_ANONYMOUS_ENABLED=true`, `GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer`, `GF_AUTH_DISABLE_LOGIN_FORM=true`, `GF_AUTH_BASIC_ENABLED=false` (the last one also blocks the default admin password).
-- [ ] **Step 4:** Check:
+- [x] **Step 1:** Write `prometheus.yml`: `scrape_interval: 5s`, `metrics_path: /actuator/prometheus`, jobs `inventory-service` (`inventory-service:8081`) and `booking-service` (`booking-service:8082`).
+- [x] **Step 2:** Write the two Grafana provisioning files and `seatrush.json`, with the seven panels from the spec's Part 2 table. Hold panels filter on `job="inventory-service"` and `uri="/api/inventory/events/{eventId}/seats/{seatId}/hold"`; p99 uses `histogram_quantile(0.99, ...)` over 1 minute. Dead letters use `or vector(0)`, because that counter appears only after the first message.
+- [x] **Step 3:** Add both containers to `docker-compose.yml` with `profiles: [monitoring]`, 127.0.0.1 ports and read-only mounts. Grafana: `GF_AUTH_ANONYMOUS_ENABLED=true`, `GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer`, `GF_AUTH_DISABLE_LOGIN_FORM=true`, `GF_AUTH_BASIC_ENABLED=false` (the last one also blocks the default admin password).
+- [x] **Step 4:** Check:
   - `docker compose config --services` doesn't list them; with `--profile monitoring` it does.
   - Start the stack. `curl -s localhost:9090/api/v1/targets` shows both jobs with `"health":"up"`.
   - `curl -s localhost:3000/api/search` lists the dashboard. `curl -s -o /dev/null -w '%{http_code}' -u admin:admin localhost:3000/api/admin/settings` is not 200.
   - Run `bash scripts/saga-smoke.sh`, and look at every panel together with the user.
-- [ ] **Step 5:** Measure one run with 10,000 sold seats. Seed event `cost-<time>` with 10,000 seats and mark them sold with SQL (`sold_order_ref = UUID()`). From the timer's `_sum` and `_count`, record the run that restores them and the average of the next three. Record it in `docs/metrics.md`. Afterwards delete only that event's rows and Redis keys. **If a later run takes over 10s, stop and ask the user.**
-- [ ] **Step 6:** Add the dashboard to `README.md` and `docs/architecture.md`. Ask to commit: `feat: Grafana dashboard for drift and stuck orders`.
+- [x] **Step 5:** Measure one run with 10,000 sold seats. Seed event `cost-<time>` with 10,000 seats and mark them sold with SQL (`sold_order_ref = UUID()`). From the timer's `_sum` and `_count`, record the run that restores them and the average of the next three. Record it in `docs/metrics.md`. Afterwards delete only that event's rows and Redis keys. **If a later run takes over 10s, stop and ask the user.**
+- [x] **Step 6:** Add the dashboard to `README.md` and `docs/architecture.md`. Ask to commit: `feat: Grafana dashboard for drift and stuck orders`.
 
 ### Task 4: Chaos script
 

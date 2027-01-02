@@ -14,7 +14,7 @@ I built it two ways to compare them. The first locks rows in MySQL. The second h
 
 Inventory and booking talk over Kafka. Each saves its messages in the same MySQL transaction as the data change (a transactional outbox), so a crash can't lose one.
 
-Buyers can take up to 4 seats per event, and requests carry an idempotency key so retries are safe. Diagrams are in [docs/architecture.md](docs/architecture.md), and known gaps in [docs/known-limitations.md](docs/known-limitations.md). A job that fully compares Redis with MySQL, and dashboards, are planned.
+Buyers can take up to 4 seats per event, and requests carry an idempotency key so retries are safe. Diagrams are in [docs/architecture.md](docs/architecture.md), and known gaps in [docs/known-limitations.md](docs/known-limitations.md). A job compares Redis with MySQL every 30 seconds and repairs Redis. Tests that break the running stack on purpose are planned.
 
 ## Stack
 
@@ -50,6 +50,14 @@ curl -X POST -H "X-User-Id: u1" localhost:8084/api/queue/events/e1/join   # repe
 curl -X POST -H "X-User-Id: u1" -H "Idempotency-Key: k1" -H "X-Admission-Token: <token>" localhost:8081/api/inventory/events/e1/seats/<seatId>/hold
 curl -H "X-User-Id: u1" localhost:8082/api/bookings/<orderRef>          # CONFIRMED after a few seconds
 ```
+
+## Dashboard
+
+```
+docker compose --profile monitoring up -d
+```
+
+Then open http://localhost:3000/d/seatrush (no login). It shows differences between Redis and MySQL and their repairs, messages waiting for Kafka, dead letters, unfinished orders, and hold requests. Prometheus collects the numbers every 5 seconds from inventory-service and booking-service. Both containers are optional, to save memory.
 
 ## API
 

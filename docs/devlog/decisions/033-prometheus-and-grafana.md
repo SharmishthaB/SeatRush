@@ -1,6 +1,6 @@
 # 033: Prometheus and Grafana for dashboards
 - Date: 2027-01-02
-- Status: Accepted (not built yet)
+- Status: Accepted
 - Context: M6 must show drift, stuck orders and dead-letter messages, which today are visible only if someone looks for them.
 - Options considered:
   - A. Micrometer with Prometheus and Grafana. Pro: in the original spec, and easy to explain, because Prometheus reads a metrics page on each service every few seconds. Con: 2 new containers, and 2 libraries (Spring Boot Actuator and Micrometer's Prometheus registry).

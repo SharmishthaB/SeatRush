@@ -152,3 +152,8 @@
 - **Q: Your dashboard says "0 drift". How do you know it is true?** A: I also publish how many reconciler runs have finished. If that number stops rising, the 0 is old. A failed run doesn't count.
 - **Q: Why count orders in MySQL instead of adding one in the code when an order moves?** A: A number kept in memory is lost on restart and wrong with two copies of the service. The count in MySQL is always right, and an index covers it. It costs five small queries each time Prometheus asks, and it is missing while MySQL is down.
 - **Q: Why not open every Actuator page?** A: Some show settings or a copy of memory, which can contain passwords. I open two and test that two dangerous ones give 404.
+
+## M6 Task 3: dashboard
+- **Q: Your repair job was slow. How did you find out why?** A: I compared two clocks. The run spent about 8s reading Redis, but Redis's own counters showed about 0.1s of work. So the time went into waiting for 50,000 separate answers, not into slow commands. Sending them in batches cut a run from about 10s to about 1s.
+- **Q: Why does Prometheus fetch the numbers instead of the services sending them?** A: The services don't need to know that Prometheus exists, and a failed fetch is itself a sign that a service is down. The cost is up to 5 seconds of delay, and anything between two fetches is missed.
+- **Q: Is your p99 exact?** A: No. Prometheus counts requests in time ranges and estimates within one of them. For exact numbers I use the k6 results.
