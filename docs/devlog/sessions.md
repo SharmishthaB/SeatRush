@@ -26,31 +26,35 @@ Only the newest entry has full details. Older ones are shortened to what was bui
 - The goal changed from overload protection to fairness (decision 030). Ten fairness runs: nobody was let in early, and all 99,209 holds without a valid token were refused.
 - Merged as pull request #3 (`a8c0239`).
 
-## 2027-01-02: M6 design, reconciler and metrics
+## 2027-01-02: M6 recovery, finished
 
 ### Built
-- M6 design and plan, both approved. Decisions 032-034: repair Redis from MySQL, Prometheus and Grafana, a bash chaos script.
-- **Task 1, reconciler** (commit `e85386a`): `HoldSweeper` became `Reconciler`. Every 30s it restores sales, live holds and, last, the seat list from MySQL (`restore.lua`). Putting the seat list first on purpose made a test fail, as it should.
-- **Task 2, metrics** (commit `feat: publish recovery metrics`): inventory-service and booking-service publish `/actuator/prometheus`.
-- Full `verify`: 211 tests pass. No new bugs found.
+- **Tasks 1-2, reconciler and metrics:** every 30s Redis is repaired from MySQL, and inventory-service and booking-service publish their numbers.
+- **Task 3, dashboard:** Prometheus and Grafana, started with `--profile monitoring`. Measuring the reconciler showed about 10s per run, so it now reads Redis in batches: 0.9s with 34,903 sold seats (decision 035).
+- **Task 4, chaos script:** `scripts/chaos.sh`. Redis emptied: a free seat could be held after 16-19s (6 runs). booking-service killed: all 50 orders confirmed after 46-47s (4 runs). No seat was sold or held twice. We kept Kafka's 45s session timeout (decision 036).
+- **Task 5, final benchmark:** p99 2.78s / 2.98s for the baseline purchase, 42ms / 50ms for the Redis hold, 0 oversold.
+- **Branch review:** found and fixed bug 027 (Redis emptied during a repair) and bug 028 (timing test).
+- Decisions 032-036, bugs 027-028. The last full `verify` passed with 212 tests; after the two final fixes, the 162 tests of inventory, booking and the modules they use passed again.
+- Merged as pull request #4, with green CI.
 
 ### Half-done
-- Tasks 3-5 are not started: dashboard and cost of a run, chaos script, final benchmark and docs.
-- Branch `m6-recovery` is not pushed.
-- 63 items in `review-todo.md` are still unticked.
+- 74 items in `review-todo.md` are still unticked.
 
 ### Open bugs / gotchas
 - No known open bugs. Accepted gaps: `docs/known-limitations.md`.
-- The reconciler and metrics are tested with Testcontainers only, not yet on the running Compose stack. Recovery time and the cost of a run are not measured.
-- Plug in the laptop. On battery at 21% the CPU ran at 1500 of 2600 MHz and the full test run took 11:38. Don't measure like that.
-- Running two modules' tests at once made each start much slower, so run them one after another.
-- Before measuring, do two warm-ups. Load tests for holds need `--env-file .env`; `queue.js` also needs `RATE_LIMIT_PER_IP=1000000`.
+- If Redis is emptied again during the run that repairs a first loss, sold seats can be held until the next run. MySQL still refuses a second sale.
+- What slowed down the timing test in bug 028 is not proven.
+- `scripts/chaos.sh` empties the local Redis, including places in the waiting room.
+- The local database holds about 25,000 sold seats from old tests. This affects reconciler measurements.
+- One CAPTURE_FAILED order from a load test on 2026-12-31 stays on the dashboard.
+- Measure only on mains power with heavy apps closed, after warm-ups, and without the monitoring containers. Load tests for holds need `--env-file .env`; `queue.js` also needs `RATE_LIMIT_PER_IP=1000000`.
+- Don't claim "always recovers", that 19s is the worst case, or that Redis "sells faster": a hold does less work than a purchase.
 - Don't claim "at most 3s late" or "at most 1,200 entries in 10s" for the waiting room: both limits failed.
 - Bug 020 (hang on 1 CPU) is less likely now, not proven gone.
 - Small things never fixed: containers run as root, seeding with a too-long event ID returns 500, CI runs twice on pull requests, and an unexpected reply to a payment capture is retried forever (the mock never sends one).
 
 ### Next step
-- Explain Task 3 (dashboard), wait for questions, and build it. Plan: `docs/superpowers/plans/2027-01-02-seatrush-m6-recovery.md`, built natively, one task at a time.
+- Work through `review-todo.md`, starting with M6, and practise with "grill me on the reconciler".
 
 ### How to resume in a new session
-Say: "Read CLAUDE.md, docs/devlog/sessions.md and the M6 plan, then continue with Task 3 using the teaching approach."
+Say: "Read CLAUDE.md and docs/devlog/sessions.md, then grill me on the reconciler."
