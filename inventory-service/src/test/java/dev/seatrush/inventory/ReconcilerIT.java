@@ -3,6 +3,7 @@ package dev.seatrush.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
 
@@ -242,6 +243,25 @@ class ReconcilerIT {
         assertThat(bobClaims(seat)).isEqualTo(ClaimResult.NOT_FOUND);
 
         reset(inventory); // Redis is back
+        reconciler.reconcile();
+        assertThat(bobClaims(seat)).isEqualTo(ClaimResult.TAKEN);
+    }
+
+    /** That run still trusts what it read before the wipe, so it must not list the seats again (bug 027). */
+    @Test
+    void wipeDuringARunKeepsSoldSeatsUnclaimable() {
+        String seat = seed(1).getFirst();
+        sell(seat, "alice");
+        doAnswer(call -> {
+            Object read = call.callRealMethod();
+            wipeRedis();
+            return read;
+        }).when(inventory).allHolds();
+
+        reconciler.reconcile();
+        assertThat(bobClaims(seat)).isEqualTo(ClaimResult.NOT_FOUND);
+
+        reset(inventory);
         reconciler.reconcile();
         assertThat(bobClaims(seat)).isEqualTo(ClaimResult.TAKEN);
     }

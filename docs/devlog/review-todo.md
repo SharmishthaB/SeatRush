@@ -110,3 +110,6 @@ Code I still need to read and be able to explain. Claude adds items after each t
 
 ## M6 Task 5: final benchmark
 - [ ] `docs/metrics.md`, last section: what the comparison shows, and which two claims it can't support.
+
+## M6 branch review
+- [ ] `Reconciler.reconcile`: why incomplete seat lists are found first but restored last (bug 027).

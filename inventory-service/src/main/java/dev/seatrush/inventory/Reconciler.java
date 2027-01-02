@@ -73,13 +73,15 @@ class Reconciler {
         Map<Drift, Integer> found = new EnumMap<>(Drift.class);
         for (Drift kind : Drift.values()) found.put(kind, 0);
 
+        // Before reading the holds: if Redis is emptied during this run, we would list the seats without their sales (bug 027).
+        List<String> incomplete = eventsWithMissingSeats();
         // Redis before MySQL, so a hold or sale made meanwhile isn't mistaken for one that MySQL never saved.
         Map<String, RedisHold> inRedis = redis.allHolds();
         freeStranded(inRedis, found);
         restoreSales(inRedis, found);
         restoreHolds(inRedis, found);
         // Last: a seat can't be claimed until it is listed, so after a wipe nobody can take a sold or held one.
-        restoreSeatLists(found);
+        restoreSeatLists(incomplete, found);
         return found;
     }
 
@@ -120,13 +122,16 @@ class Reconciler {
         }
     }
 
-    private void restoreSeatLists(Map<Drift, Integer> found) {
-        for (Object[] row : seats.countSeatsPerEvent()) {
-            String eventId = (String) row[0];
-            long inMySql = (Long) row[1];
-            if (redis.countSeats(eventId) != inMySql) {
-                count(found, Drift.SEAT_NOT_LISTED, (int) redis.addSeats(eventId, seats.findIdsByEvent(eventId)));
-            }
+    private List<String> eventsWithMissingSeats() {
+        return seats.countSeatsPerEvent().stream()
+                .filter(row -> redis.countSeats((String) row[0]) != (Long) row[1])
+                .map(row -> (String) row[0])
+                .toList();
+    }
+
+    private void restoreSeatLists(List<String> eventIds, Map<Drift, Integer> found) {
+        for (String eventId : eventIds) {
+            count(found, Drift.SEAT_NOT_LISTED, (int) redis.addSeats(eventId, seats.findIdsByEvent(eventId)));
         }
     }
 

@@ -65,6 +65,7 @@
 - [024: Seat commands gave up too early](bugs/024-seat-commands-gave-up-too-early.md): retried for 5 minutes instead of 1.
 - [025: A made-up event could skip the queue](bugs/025-fake-event-skipped-the-queue.md): two inputs gave the same Redis key; `}` is refused in event IDs.
 - [026: Turns could be saved up](bugs/026-turns-could-be-saved-up.md): buyers who stayed away could all come in at once; tickets now end 5 minutes after their turn.
+- [027: Redis emptied during a reconciler run](bugs/027-wipe-during-a-reconciler-run.md): the seat list came back without the sales; it is now checked before the holds are read.
 
 ## Other
 - [review-todo.md](review-todo.md): code the owner still has to review.

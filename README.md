@@ -85,7 +85,7 @@ For testing, both seat services have `POST .../events/{eventId}/seed?seats=N` an
 
 GitHub Actions runs both on every push and pull request.
 
-`bash scripts/chaos.sh` breaks the running stack in three ways and checks that it recovers: booking-service is killed mid-order, 30% of payments are declined, and Redis loses all its data. It takes about 5 minutes, runs only locally, and **empties the local Redis**. In four runs no seat was sold or held twice. All orders finished 46-47s after the restart command, and seats could be held again 16-18s after Redis came back.
+`bash scripts/chaos.sh` breaks the running stack in three ways and checks that it recovers: booking-service is killed mid-order, 30% of payments are declined, and Redis loses all its data. It takes about 5 minutes, runs only locally, and **empties the local Redis**. In four full runs, and two more of the Redis part, no seat was sold or held twice. All orders finished 46-47s after the restart command, and seats could be held again 16-19s after Redis came back.
 
 ## Load test
 

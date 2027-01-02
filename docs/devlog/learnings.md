@@ -119,3 +119,6 @@
 - **A check that passes must also be able to fail.** With the reconciler slowed to once an hour, the Redis scenario failed. Otherwise "it recovered" could mean "we never broke it".
 - **A repeated result can hide its own timing.** Redis recovered in 16-18s every time because the script always empties it at the same point between two reconciler runs, not because it always takes that long.
 - **Recreating a container can leave its old volume behind.** `--renew-anon-volumes` gives the new container an empty one, but doesn't delete the old one.
+
+## 2027-01-02: M6 branch review
+- **Don't mix old data with a fresh look.** The reconciler trusted what it had read, then checked Redis again at the end. A wipe in between made the two disagree, and the repair did harm (bug 027).

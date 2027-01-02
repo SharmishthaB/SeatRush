@@ -319,9 +319,10 @@ Same script, database, machine and steps. CPU speed 88% of rated; 2.4 GB RAM fre
 
 - In every scenario doubleHeld was 0, sold seats matched confirmed orders, and two more reconciler runs ended with no drift. No order was CONFIRMED yet when booking-service was killed.
 - **Most of the 46-47s is Kafka waiting for the dead consumer.** In the trial, booking-service was running after about 12s, but got its messages only 27s later. After a normal stop that took 3s. A killed consumer doesn't say goodbye, so Kafka waits for its session timeout (45s by default, counted from its last sign of life).
-- **The Redis time depends on when the next run starts, so 16-18s is not the worst case.** Runs are 30s apart, and the script always empties Redis at a similar point between two of them. Expect up to about 30s plus the run itself.
+- **The Redis time depends on when the next run starts, so the 16-18s above is not the worst case.** Runs are 30s apart, and the script always empties Redis at a similar point between two of them. Expect up to about 30s plus the run itself.
 - **The script can fail:** with `SEATRUSH_SWEEP_MS=3600000` and its starting check removed, the Redis scenario failed after 120s (last answer: 404).
 - The Redis scenario ran once more after a small cleanup in the script (it now deletes the discarded Redis volume): passed, 16s.
+- After the fix for bug 027 the Redis scenario passed again, in 19s.
 
 ## M6: final benchmark, both designs
 
