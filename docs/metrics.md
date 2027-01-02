@@ -322,3 +322,28 @@ Same script, database, machine and steps. CPU speed 88% of rated; 2.4 GB RAM fre
 - **The Redis time depends on when the next run starts, so 16-18s is not the worst case.** Runs are 30s apart, and the script always empties Redis at a similar point between two of them. Expect up to about 30s plus the run itself.
 - **The script can fail:** with `SEATRUSH_SWEEP_MS=3600000` and its starting check removed, the Redis scenario failed after 120s (last answer: 404).
 - The Redis scenario ran once more after a small cleanup in the script (it now deletes the discarded Redis volume): passed, 16s.
+
+## M6: final benchmark, both designs
+
+- **Date:** 2027-01-02, commit `91b0dc5`
+- **Command:** `docker run --rm --network seatrush_default --env-file .env -e SERVICE=<baseline|inventory> -v "<repo>/loadtest:/scripts" grafana/k6 run --quiet --summary-trend-stats 'med,p(95),p(99),max' /scripts/flash-sale.js`
+- **Tool, machine, load:** k6 v2.4.0; same laptop, Docker version, VM size and load as the M3 section. Mains power, CPU speed 83-91% of rated and 1.0-1.7 GB RAM free in the middle of the runs. The whole Compose stack was up, without the monitoring containers.
+- **Order:** one discarded warm-up per design, then baseline 1, inventory 1, inventory 2, baseline 2, with 25s in between.
+
+| Metric | Baseline 1 | Baseline 2 | Inventory 1 | Inventory 2 |
+|---|---|---|---|---|
+| Correctness | sold 500, oversold 0 | sold 500, oversold 0 | held 500, doubleHeld 0 | held 500, doubleHeld 0 |
+| HTTP requests completed | 84,097 | 80,607 | 149,734 | 149,715 |
+| Average req/s | 1,344 | 1,290 | 2,480 | 2,481 |
+| 200 / 409 / 503 | 500 / 35,607 / 47,988 | 500 / 34,465 / 45,640 | 500 / 149,232 / 0 | 500 / 149,213 / 0 |
+| 503 rate | 57.1% | 56.6% | 0% | 0% |
+| Latency p50 | 2.05s | 2.04s | 1.33ms | 1.35ms |
+| Latency p95 | 2.46s | 2.64s | 12.2ms | 12.4ms |
+| Latency p99 | 2.78s | 2.98s | 42ms | 50ms |
+| Dropped iterations (never sent) | 65,867 | 69,361 | 231 | 257 |
+
+- Warm-ups (discarded): baseline p99 5.48s with 76% 503s; inventory p99 51ms. k6 exited 0 in all six runs.
+- **Every winning hold became a sale.** The 500 orders of each inventory run, warm-up included, ended CONFIRMED.
+- **Inventory is faster than in M3** (p99 294-477ms then). Suspected: since bug 021, buyers of a taken seat are refused by Redis and never reach MySQL. The laptop may also have been quieter: the baseline was faster than in M3 too.
+- **The M3 caveats still apply:** a hold does less work than a purchase, and inventory completed about 99.8% of what k6 offered, so its maximum is not measured.
+- A reconciler run took about 1.2s on average during the benchmark (17 runs).

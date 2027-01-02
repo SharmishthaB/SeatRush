@@ -2,7 +2,7 @@
 
 A ticketing backend for flash sales. It never sells the same seat twice, even when thousands of people click at once.
 
-I built it two ways to compare them. The first locks rows in MySQL. The second holds seats in Redis, then runs each order through payment and the final sale. Payments are mocked. The MySQL purchase and the Redis hold are load-tested; the full order flow is tested for correctness only.
+I built it two ways to compare them. The first locks rows in MySQL. The second holds seats in Redis, then runs each order through payment and the final sale. Payments are mocked. The MySQL purchase and the Redis hold are load-tested; the full order flow is tested for correctness, and its speed is not measured.
 
 ## How it works
 
@@ -89,13 +89,13 @@ GitHub Actions runs both on every push and pull request.
 
 ## Load test
 
-Same k6 load on both designs, two runs each, on one laptop (2026-12-24):
+Same k6 load on both designs, two runs each after a warm-up, on one laptop (2027-01-02):
 
 | | MySQL locks (purchase) | Redis (hold) |
 |---|---|---|
 | Seats sold or held twice | 0 | 0 |
-| 503 responses | 71% | 0% |
-| p99 latency | 3.79s / 4.45s | 477ms / 294ms |
+| 503 responses | 57% | 0% |
+| p99 latency | 2.78s / 2.98s | 42ms / 50ms |
 
 A hold does less work than a purchase, so this compares how each design copes with the rush, and says nothing about the speed of a full order. The waiting room was tested for fairness with about 5,000 buyers per run. In ten runs nobody got in before their turn, and every attempt to hold a seat without a valid token was refused. Buyers can notice their turn a few seconds late, and later still right after the service starts.
 

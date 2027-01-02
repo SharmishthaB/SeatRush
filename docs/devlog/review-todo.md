@@ -107,3 +107,6 @@ Code I still need to read and be able to explain. Claude adds items after each t
 - [ ] `scripts/chaos.sh`, `redis`: why booking-service is stopped first, and why the volume name is compared.
 - [ ] `wait_for_no_drift`: why it waits for two more runs and not one.
 - [ ] `docs/metrics.md`, last section: why 16-18s is not the worst case.
+
+## M6 Task 5: final benchmark
+- [ ] `docs/metrics.md`, last section: what the comparison shows, and which two claims it can't support.

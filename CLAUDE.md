@@ -5,8 +5,8 @@ Interview-ready portfolio project. The owner must be able to explain and defend 
 ## Project Anchors
 - What: a flash-sale ticketing backend that never sells a seat twice.
 - Stack: Java 25 (LTS), Spring Boot 4.x, Maven, MySQL 8.4, Redis, Apache Kafka, Docker Compose, GitHub Actions.
-- Modules: `common` (messages, outbox, Kafka error handling), `baseline-service` (port 8080, MySQL row locks), `inventory-service` (port 8081, Redis claim, final sale), `booking-service` (port 8082, saga orchestrator), `payment-service` (port 8083, mock), `waiting-room-service` (port 8084, Redis queue), `admission` (token and rate limit shared by the waiting room and inventory).
-- Spec and milestones: `docs/superpowers/specs/2026-11-24-seatrush-design.md`. Plans: `docs/superpowers/plans/`. M1-M5 are built; M6 (reconciler, chaos tests, dashboards) is not.
+- Modules: `common` (messages, outbox, Kafka error handling), `baseline-service` (port 8080, MySQL row locks), `inventory-service` (port 8081, Redis claim, final sale, reconciler that repairs Redis from MySQL), `booking-service` (port 8082, saga orchestrator), `payment-service` (port 8083, mock), `waiting-room-service` (port 8084, Redis queue), `admission` (token and rate limit shared by the waiting room and inventory).
+- Spec and milestones: `docs/superpowers/specs/2026-11-24-seatrush-design.md`. Plans: `docs/superpowers/plans/`. M1-M6 are built.
 - Where we left off: last entry in `docs/devlog/sessions.md`.
 
 ## Commands
@@ -14,6 +14,8 @@ Docker Desktop must be running. On Windows use `.\mvnw.cmd`, elsewhere `./mvnw`.
 - Build + all tests: `.\mvnw.cmd verify`
 - Run the stack: `.\mvnw.cmd package -DskipTests`, then `docker compose up -d --build` (needs `.env`, copied from `.env.example`)
 - End-to-end saga check (stack running): `bash scripts/saga-smoke.sh`
+- Recovery check (stack running, empties the local Redis): `bash scripts/chaos.sh`
+- Dashboard: `docker compose --profile monitoring up -d`, then http://localhost:3000/d/seatrush
 - Load test: see `loadtest/README.md`
 
 ## Working Style

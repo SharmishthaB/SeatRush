@@ -5,7 +5,7 @@ Honest list of shortcuts, gaps, and what I would do next.
 ## Baseline service (Approach A)
 - **Stored idempotency results never expire.** The `purchase` table grows forever. Next: a retention window (e.g. delete rows older than 24h), as payment APIs do.
 - **The seed endpoint is unauthenticated.** It is only disabled by the `prod` profile. It exists for tests and load tests.
-- **Sheds over half the traffic under flash-sale load.** Measured 2026-12-07 (docs/metrics.md): ~1,357 req/s, 53.3% 503s, p99 2.64s, oversold 0. Suspected cause: 20-connection pool. The M3 Redis claim returned no 503s under the same load.
+- **Sheds over half the traffic under flash-sale load.** Measured 2026-12-07 (docs/metrics.md): ~1,357 req/s, 53.3% 503s, p99 2.64s, oversold 0. Suspected cause: 20-connection pool. The Redis claim returned no 503s under the same load. In the final benchmark (2027-01-02) the baseline still refused about 57%.
 - **Load test is single-machine.** k6 and the service share one 4-CPU Docker VM, and k6 could not reach its 5,000 req/s target (VU cap).
 
 ## Inventory service (M3)
@@ -16,7 +16,7 @@ Honest list of shortcuts, gaps, and what I would do next.
 - **Every reconciler run reads every sold seat of every event.** Events have no end date, so the work only grows. With 34,903 sold seats a run took about 0.9s, and 3.2s when it had to restore 10,000 of them (`docs/metrics.md`). Larger amounts are not measured.
 - **A freed stranded seat still counts for its buyer.** Their 4-seat limit includes it until the hold's 5 minutes are over.
 - **Outbox delivery is at-least-once and can reorder after a partial failure.** booking-service and inventory-service ignore repeats. Sent rows are never deleted.
-- **Maximum throughput is not measured.** The load test averages about 2,500 req/s, and the service completed about 95-97% of it.
+- **Maximum throughput is not measured.** The load test averages about 2,500 req/s, and the service completed about 99.8% of it.
 - **Local Kafka and Redis have no encryption or login.** Development only; Compose ports are bound to 127.0.0.1, so other machines can't reach them.
 
 ## Booking saga (M4)
@@ -27,13 +27,14 @@ Honest list of shortcuts, gaps, and what I would do next.
 - **`X-User-Id` is trusted.** There is no login, so anyone who knows an order number and its user ID can read that order.
 - **After a crash, orders wait about 45s.** Kafka gives a killed consumer's messages to the new one only after its session timeout. A shorter timeout would speed this up, but a service that is only slow could then lose its messages to another copy.
 - **No amounts or prices.** The mock authorizes "a payment", not a sum of money.
-- **Not load-tested.** The end-to-end check used 100 orders; the k6 test still covers only holds.
+- **Its speed is not measured.** The k6 test times only holds. The 500 orders behind each run all finished, but we didn't time them.
 
 ## Metrics (M6)
 - **The metrics page has no login.** Anyone who can reach the service port can read it. Compose binds the ports to 127.0.0.1. A real deployment should put it on a separate, private port.
 - **While MySQL is down, the order and outbox numbers are missing,** because they are counted in MySQL.
 - **Counters start at 0 again after a restart.** That includes dead-letter messages; the messages themselves stay in Kafka.
 - **baseline, payment and waiting-room publish nothing.**
+- **The chaos script covers three failures only.** Slow or broken networks, MySQL or Kafka going down, and two failures at once are not tested.
 
 ## All services
 - **Virtual threads can still hang a service.** Java can't free a carrier thread while it loads a class (JDK-8371045). It hung inventory-service on 1 CPU (bug 020). 16 carriers make it much less likely, not impossible. Next: remove the flag once Java fixes it, or restart a service automatically. Compose only marks it `unhealthy`.

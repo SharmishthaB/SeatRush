@@ -162,3 +162,7 @@
 - **Q: booking-service was running after 12 seconds. Why did orders take 47?** A: I killed it, so it never left the Kafka consumer group. Kafka waits for the session timeout, 45 seconds by default, before it gives the messages to the new process. I could shorten that, but then a short pause could look like a crash.
 - **Q: How do you know the orders weren't already finished when you killed it?** A: The script counts them in MySQL right after the kill, and fails if all 50 are confirmed. In my runs none were.
 - **Q: What does your chaos test not cover?** A: Slow or broken networks, MySQL or Kafka going down, and two failures at once. It is also one laptop with 50 orders, so it shows correctness, not speed under load.
+
+## M6 Task 5: final benchmark
+- **Q: Your p99 fell from about 300-480ms to 50ms. What did you change?** A: The likeliest reason is that Redis now refuses buyers of a taken seat before any MySQL lookup. But I didn't test that change alone, and the laptop may have been quieter, so I call it suspected.
+- **Q: How many requests can it handle?** A: I don't know. It completed 99.8% of about 2,500 per second, so the test was the limit, not the service. Finding the maximum needs a stronger load generator on a separate machine.

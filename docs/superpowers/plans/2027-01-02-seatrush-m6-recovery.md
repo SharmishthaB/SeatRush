@@ -198,9 +198,9 @@ return 'RESTORED'
 
 **Explain first:** what this comparison can and can't show (a hold does less work than a purchase, and everything shares one laptop).
 
-- [ ] **Step 1:** Without the monitoring containers, run two warm-ups, then `flash-sale.js` twice each for `SERVICE=baseline` and `SERVICE=inventory`. Needs `sold == 500` and `oversold == 0`, or `held == 500` and `doubleHeld == 0`. Record req/s, 503 share and p99 in `docs/metrics.md`, next to the M3 numbers.
-- [ ] **Step 2:** If inventory is clearly slower than in M3, find out whether the reconciler or the metrics cause it before changing anything. Report it either way.
-- [ ] **Step 3:** Update `README.md` (M6 is built, new numbers), `docs/architecture.md` (remove "Planned"), `docs/known-limitations.md` (nobody is messaged, slow networks are untested, an order confirmed before the repair is rejected), the module line in `CLAUDE.md`, and one bullet in `resume-bullets.md` using only measured recovery times.
-- [ ] **Step 4:** `.\mvnw.cmd -B verify` and `bash scripts/saga-smoke.sh` → pass. Report the counts.
-- [ ] **Step 5:** Ask to commit: `chore: record the final benchmark and M6 docs`.
+- [x] **Step 1:** Without the monitoring containers, run two warm-ups, then `flash-sale.js` twice each for `SERVICE=baseline` and `SERVICE=inventory`. Needs `sold == 500` and `oversold == 0`, or `held == 500` and `doubleHeld == 0`. Record req/s, 503 share and p99 in `docs/metrics.md`, next to the M3 numbers.
+- [x] **Step 2:** If inventory is clearly slower than in M3, find out whether the reconciler or the metrics cause it before changing anything. Report it either way.
+- [x] **Step 3:** Update `README.md` (M6 is built, new numbers), `docs/architecture.md` (remove "Planned"), `docs/known-limitations.md` (nobody is messaged, slow networks are untested, an order confirmed before the repair is rejected), the module line in `CLAUDE.md`, and one bullet in `resume-bullets.md` using only measured recovery times.
+- [x] **Step 4:** `.\mvnw.cmd -B verify` and `bash scripts/saga-smoke.sh` → pass. Report the counts.
+- [x] **Step 5:** Ask to commit: `chore: record the final benchmark and M6 docs`.
 - [ ] **Step 6:** Review the whole branch against the spec, then ask the user about pushing and a pull request. Offer "grill me on the reconciler".
