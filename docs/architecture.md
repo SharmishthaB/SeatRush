@@ -164,6 +164,20 @@ Port 8082, database `seatrush_booking`.
 
 Port 8083. A mock card gateway with authorize, capture and cancel. The order number is the idempotency key. Payments are kept in memory. Delay and decline rate can be set.
 
+## Metrics
+
+inventory-service and booking-service publish `/actuator/prometheus` (decision 033). Only that page and `health` are open.
+
+| Metric | Meaning |
+|---|---|
+| `seatrush_drift_found` | differences the last finished reconciler run found, by kind |
+| `seatrush_drift_repaired_total` | repairs since the start, by kind |
+| `seatrush_reconciler_run_seconds_count` | finished runs; if it stops rising, `drift_found` is out of date |
+| `seatrush_outbox_unsent` | messages waiting for Kafka |
+| `seatrush_dead_letters_total` | messages sent to a dead-letter topic, by original topic |
+| `seatrush_orders` | unfinished and CAPTURE_FAILED orders, by status |
+| `http_server_requests_seconds` | built in: count and time of requests |
+
 ## Kafka topics
 
 | Topic | From, to | Messages |

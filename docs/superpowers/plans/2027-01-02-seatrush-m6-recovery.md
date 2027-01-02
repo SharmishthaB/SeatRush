@@ -134,18 +134,18 @@ return 'RESTORED'
 
 - `kind` is the `Drift` name in lower case. Register every `kind` at startup, so a missing line never looks like zero.
 
-- [ ] **Step 1:** Add `spring-boot-starter-actuator` and `io.micrometer:micrometer-registry-prometheus` to `common/pom.xml`, with no versions.
-- [ ] **Step 2:** Write the tests. Spring Boot may switch metric export off in tests, so set `management.prometheus.metrics.export.enabled=true` in both classes; if the page still returns 404, look up the Boot 4.2 test annotation in its docs.
+- [x] **Step 1:** Add `spring-boot-starter-actuator` and `io.micrometer:micrometer-registry-prometheus` to `common/pom.xml`, with no versions.
+- [x] **Step 2:** Write the tests. Spring Boot may switch metric export off in tests, so set `management.prometheus.metrics.export.enabled=true` in both classes; if the page still returns 404, look up the Boot 4.2 test annotation in its docs.
   - `MetricsIT.pageShowsReconcilerAndOutbox`: after one `run()`, `GET /actuator/prometheus` is 200 and contains `seatrush_drift_found` for all six kinds, `seatrush_reconciler_run_seconds_count` and `seatrush_outbox_unsent`.
   - `MetricsIT.repairIsCounted`: wipe a sold seat, `run()` twice → `drift_repaired{kind="sale_missing"}` rose by 1 and `drift_found{kind="sale_missing"}` is 0.
   - `MetricsIT.failedRunIsNotCounted`: a throwing `restore` → the timer count doesn't change.
   - `MetricsIT.otherActuatorPagesAreHidden`: `/actuator/env` and `/actuator/heapdump` return 404.
   - `BookingMetricsIT.ordersAreCountedByStatus`: with the payment worker off, one new order → `seatrush_orders{status="AUTHORIZING"}` rose by 1; `/actuator/env` is 404.
   - `OrderFlowIT.unreadableMessageGoesToDltAndNextIsProcessed`: also, the `seatrush.dead.letters` counter for `seat-events` rose by 3.
-- [ ] **Step 3:** `.\mvnw.cmd -B -pl inventory-service,booking-service -am verify` → the new tests fail.
-- [ ] **Step 4:** Implement. In both `application.yml` files set `management.endpoints.web.exposure.include: health,prometheus` and `management.metrics.distribution.percentiles-histogram.http.server.requests: true` (needed for p99).
-- [ ] **Step 5:** `.\mvnw.cmd -B verify` → everything passes. Report the counts.
-- [ ] **Step 6:** Note in `known-limitations.md`: the metrics page has no login, and while MySQL is down the order and outbox numbers are missing. Ask to commit: `feat: publish recovery metrics`.
+- [x] **Step 3:** `.\mvnw.cmd -B -pl inventory-service,booking-service -am verify` → the new tests fail.
+- [x] **Step 4:** Implement. In both `application.yml` files set `management.endpoints.web.exposure.include: health,prometheus` and `management.metrics.distribution.percentiles-histogram.http.server.requests: true` (needed for p99).
+- [x] **Step 5:** `.\mvnw.cmd -B verify` → everything passes. Report the counts.
+- [x] **Step 6:** Note in `known-limitations.md`: the metrics page has no login, and while MySQL is down the order and outbox numbers are missing. Ask to commit: `feat: publish recovery metrics`.
 
 ### Task 3: Dashboard, and the cost of a run
 

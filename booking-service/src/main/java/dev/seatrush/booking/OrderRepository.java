@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 
 interface OrderRepository extends JpaRepository<BookingOrder, String> {
 
+    long countByStatus(OrderStatus status);
+
     /** A repeated message changes nothing. Not INSERT IGNORE, because that also hides bad data. */
     @Modifying
     @Query(nativeQuery = true, value = """

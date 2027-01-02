@@ -22,11 +22,17 @@ Honest list of shortcuts, gaps, and what I would do next.
 ## Booking saga (M4)
 - **payment-service forgets everything on restart.** A sold order whose payment is forgotten ends in CAPTURE_FAILED. It is a mock; a real gateway keeps its own records.
 - **An order can wait in CONFIRMING without a limit.** Cancelling on a guess would be wrong, because the seat may already be sold. If its `ConfirmSeat` message ends in the dead-letter topic, the order waits until someone replays it.
-- **Nobody is alerted.** Dead-letter messages and CAPTURE_FAILED orders are only visible if you look for them, and replaying is manual. Next: metrics and alerts (M6).
+- **Nobody is alerted.** Dead-letter messages and CAPTURE_FAILED orders are counted on the metrics page, but someone has to look. Replaying is manual.
 - **Repeating a hold request after a sale can say EXPIRED.** The hold endpoint knows only about holds. `GET /api/bookings/{orderRef}` has the real status.
 - **`X-User-Id` is trusted.** There is no login, so anyone who knows an order number and its user ID can read that order.
 - **No amounts or prices.** The mock authorizes "a payment", not a sum of money.
 - **Not load-tested.** The end-to-end check used 100 orders; the k6 test still covers only holds.
+
+## Metrics (M6)
+- **The metrics page has no login.** Anyone who can reach the service port can read it. Compose binds the ports to 127.0.0.1. A real deployment should put it on a separate, private port.
+- **While MySQL is down, the order and outbox numbers are missing,** because they are counted in MySQL.
+- **Counters start at 0 again after a restart.** That includes dead-letter messages; the messages themselves stay in Kafka.
+- **baseline, payment and waiting-room publish nothing.**
 
 ## All services
 - **Virtual threads can still hang a service.** Java can't free a carrier thread while it loads a class (JDK-8371045). It hung inventory-service on 1 CPU (bug 020). 16 carriers make it much less likely, not impossible. Next: remove the flag once Java fixes it, or restart a service automatically. Compose only marks it `unhealthy`.

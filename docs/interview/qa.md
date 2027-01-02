@@ -147,3 +147,8 @@
 - **Q: Redis comes back empty in the middle of a sale. What do buyers see?** A: "Not found" for every seat, because the seat list is gone too. The next run, at most about 30 seconds later, restores sales, then live holds, then the list. Orders confirmed in that gap are rejected and their payments cancelled.
 - **Q: Why not just turn on Redis persistence?** A: It would make losing data rarer, and I could add it. But a log on disk can be lost as well, and it can't fix other differences between the two stores. Rebuilding from MySQL covers both.
 - **Q: What if two copies of the job run at once?** A: Nothing breaks. Each repair is one atomic script that first checks if the seat is already right, so the second copy finds nothing to do. It only wastes work.
+
+## M6 Task 2: metrics
+- **Q: Your dashboard says "0 drift". How do you know it is true?** A: I also publish how many reconciler runs have finished. If that number stops rising, the 0 is old. A failed run doesn't count.
+- **Q: Why count orders in MySQL instead of adding one in the code when an order moves?** A: A number kept in memory is lost on restart and wrong with two copies of the service. The count in MySQL is always right, and an index covers it. It costs five small queries each time Prometheus asks, and it is missing while MySQL is down.
+- **Q: Why not open every Actuator page?** A: Some show settings or a copy of memory, which can contain passwords. I open two and test that two dangerous ones give 404.

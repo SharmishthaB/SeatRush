@@ -88,3 +88,9 @@ Code I still need to read and be able to explain. Claude adds items after each t
 - [ ] `redis/restore.lua`: why a sale may replace another order, but a live hold may not.
 - [ ] `HoldRepository.findLiveHolds`: why sold seats are left out.
 - [ ] `ReconcilerIT.failedRepairKeepsSeatsUnclaimable`: the failure it imitates.
+
+## M6 Task 2: metrics
+- [ ] `Reconciler.run`: why the gauges and the timer are set only after a finished run.
+- [ ] `KafkaErrorConfig`: why the counter goes up after sending the message, not before.
+- [ ] `OrderMetrics`: when the count in MySQL runs, and what it costs.
+- [ ] `MetricsIT.failedRunIsNotCounted`: what would go wrong without it.

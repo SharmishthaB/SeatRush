@@ -12,4 +12,6 @@ interface OutboxRepository extends JpaRepository<OutboxEvent, Long> {
             SELECT * FROM outbox WHERE sent_at IS NULL ORDER BY id LIMIT :limit FOR UPDATE SKIP LOCKED
             """)
     List<OutboxEvent> findBatchToSend(int limit);
+
+    long countBySentAtIsNull();
 }

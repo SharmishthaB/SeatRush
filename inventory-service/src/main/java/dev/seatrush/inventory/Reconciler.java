@@ -5,8 +5,10 @@ import java.time.Instant;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -15,6 +17,10 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import dev.seatrush.inventory.RedisInventory.RedisHold;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
+import io.micrometer.core.instrument.Timer;
 
 /**
  * Compares Redis with MySQL and corrects Redis (decisions 029, 032). MySQL is the record and is never changed here.
@@ -34,17 +40,31 @@ class Reconciler {
     private final RedisInventory redis;
     private final HoldRepository holds;
     private final SeatRepository seats;
+    private final Map<Drift, AtomicInteger> lastFound = new EnumMap<>(Drift.class);
+    private final Map<Drift, Counter> repaired = new EnumMap<>(Drift.class);
+    private final Timer finishedRuns;
 
-    Reconciler(RedisInventory redis, HoldRepository holds, SeatRepository seats) {
+    Reconciler(RedisInventory redis, HoldRepository holds, SeatRepository seats, MeterRegistry metrics) {
         this.redis = redis;
         this.holds = holds;
         this.seats = seats;
+        // All registered now, so a kind that never happened shows 0 instead of being missing.
+        for (Drift kind : Drift.values()) {
+            String name = kind.name().toLowerCase(Locale.ROOT);
+            lastFound.put(kind, metrics.gauge("seatrush.drift.found", Tags.of("kind", name), new AtomicInteger()));
+            if (kind.repaired) repaired.put(kind, metrics.counter("seatrush.drift.repaired", "kind", name));
+        }
+        finishedRuns = metrics.timer("seatrush.reconciler.run");
     }
 
     /** fixedRate, not fixedDelay: Spring runs fixedDelay jobs on one shared thread, so a slow run would delay the outbox relay. */
     @Scheduled(fixedRateString = "${seatrush.sweep-ms}")
     void run() {
+        long start = System.nanoTime();
         Map<Drift, Integer> found = reconcile();
+        found.forEach((kind, count) -> lastFound.get(kind).set(count));
+        // Not reached if the run failed: lastFound is only as fresh as the last finished run, and this shows when that was.
+        finishedRuns.record(Duration.ofNanos(System.nanoTime() - start));
         if (found.values().stream().anyMatch(count -> count > 0)) log.warn("Redis and MySQL disagreed: {}", found);
     }
 
@@ -71,7 +91,7 @@ class Reconciler {
         if (old.isEmpty()) return;
         Set<String> saved = holds.findSavedOrderRefs(old.values());
         old.forEach((key, orderRef) -> {
-            if (!saved.contains(orderRef) && redis.freeStranded(key, orderRef)) add(found, Drift.STRANDED, 1);
+            if (!saved.contains(orderRef) && redis.freeStranded(key, orderRef)) count(found, Drift.STRANDED, 1);
         });
     }
 
@@ -79,12 +99,12 @@ class Reconciler {
         List<SeatOwner> sold = seats.findSoldSeats();
         Set<String> soldKeys = sold.stream().map(Reconciler::key).collect(Collectors.toSet());
         inRedis.forEach((key, hold) -> {
-            if (hold.sold() && !soldKeys.contains(key)) add(found, Drift.SOLD_ONLY_IN_REDIS, 1);
+            if (hold.sold() && !soldKeys.contains(key)) count(found, Drift.SOLD_ONLY_IN_REDIS, 1);
         });
         for (SeatOwner owner : sold) {
             RedisHold hold = inRedis.get(key(owner));
             boolean correct = hold != null && hold.sold() && hold.orderRef().equals(owner.orderRef());
-            if (!correct && redis.restore(owner).equals("RESTORED")) add(found, Drift.SALE_MISSING, 1);
+            if (!correct && redis.restore(owner).equals("RESTORED")) count(found, Drift.SALE_MISSING, 1);
         }
     }
 
@@ -93,8 +113,8 @@ class Reconciler {
             RedisHold hold = inRedis.get(key(owner));
             if (hold != null && hold.orderRef().equals(owner.orderRef())) continue;
             switch (redis.restore(owner)) {
-                case "RESTORED" -> add(found, Drift.HOLD_MISSING, 1);
-                case "CONFLICT" -> add(found, Drift.HOLD_CONFLICT, 1);
+                case "RESTORED" -> count(found, Drift.HOLD_MISSING, 1);
+                case "CONFLICT" -> count(found, Drift.HOLD_CONFLICT, 1);
                 default -> { /* OK: the hold was made after we read Redis */ }
             }
         }
@@ -105,7 +125,7 @@ class Reconciler {
             String eventId = (String) row[0];
             long inMySql = (Long) row[1];
             if (redis.countSeats(eventId) != inMySql) {
-                add(found, Drift.SEAT_NOT_LISTED, (int) redis.addSeats(eventId, seats.findIdsByEvent(eventId)));
+                count(found, Drift.SEAT_NOT_LISTED, (int) redis.addSeats(eventId, seats.findIdsByEvent(eventId)));
             }
         }
     }
@@ -114,7 +134,8 @@ class Reconciler {
         return RedisInventory.holdKey(owner.eventId(), owner.seatId());
     }
 
-    private static void add(Map<Drift, Integer> found, Drift kind, int count) {
+    private void count(Map<Drift, Integer> found, Drift kind, int count) {
         found.merge(kind, count, Integer::sum);
+        if (kind.repaired) repaired.get(kind).increment(count); // here, so a run that fails later still counts its repairs
     }
 }

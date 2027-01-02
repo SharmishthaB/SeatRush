@@ -8,6 +8,8 @@ import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.util.backoff.ExponentialBackOff;
 
+import io.micrometer.core.instrument.MeterRegistry;
+
 /** What happens when a consumer throws. Spring Boot applies this bean to every @KafkaListener. */
 @Configuration
 class KafkaErrorConfig {
@@ -18,11 +20,16 @@ class KafkaErrorConfig {
      */
     @Bean
     DefaultErrorHandler kafkaErrorHandler(KafkaOperations<?, ?> kafka,
-                                          @Value("${seatrush.kafka.retry-ms}") long retryMs) {
+                                          @Value("${seatrush.kafka.retry-ms}") long retryMs,
+                                          MeterRegistry metrics) {
         var backOff = new ExponentialBackOff(1000, 2); // wait 1s, 2s, 4s, 8s, then 10s each time
         backOff.setMaxInterval(10_000);
         backOff.setMaxElapsedTime(retryMs);
-        var handler = new DefaultErrorHandler(new DeadLetterPublishingRecoverer(kafka), backOff);
+        var deadLetters = new DeadLetterPublishingRecoverer(kafka);
+        var handler = new DefaultErrorHandler((message, error) -> {
+            deadLetters.accept(message, error); // throws if it can't be sent, so only sent ones are counted
+            metrics.counter("seatrush.dead.letters", "topic", message.topic()).increment();
+        }, backOff);
         handler.addNotRetryableExceptions(UnreadableMessageException.class);
         return handler;
     }

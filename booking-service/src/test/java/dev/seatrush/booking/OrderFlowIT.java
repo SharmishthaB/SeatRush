@@ -35,6 +35,7 @@ import dev.seatrush.common.events.SeatHeld;
 import dev.seatrush.common.events.SeatRejected;
 import dev.seatrush.common.events.SeatSold;
 import dev.seatrush.common.messaging.Topics;
+import io.micrometer.core.instrument.MeterRegistry;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Real messages through a real Kafka: how orders are created and moved, and what happens to messages that fail. */
@@ -49,6 +50,7 @@ class OrderFlowIT {
     @Autowired ConsumerFactory<String, String> consumers;
     @Autowired OrderRepository orders;
     @MockitoSpyBean OrderStore store; // real by default; two tests make it fail
+    @Autowired MeterRegistry metrics;
     private final Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
     private final String eventId = UUID.randomUUID().toString();
     private String orderRef;
@@ -119,6 +121,12 @@ class OrderFlowIT {
         return found;
     }
 
+    /** What the dashboard shows as dead-letter messages. */
+    private double deadLettersCounted() {
+        var counter = metrics.find("seatrush.dead.letters").tag("topic", Topics.SEAT_EVENTS).counter();
+        return counter == null ? 0 : counter.count(); // it exists only after the first one
+    }
+
     /** An order already waiting for inventory's answer. */
     private void orderInConfirming() {
         store.create(held(orderRef));
@@ -184,6 +192,7 @@ class OrderFlowIT {
     @Test
     void unreadableMessageGoesToDltAndNextIsProcessed() throws Exception {
         String oldHeld = "{\"eventId\":\"" + eventId + "\",\"seatId\":\"s\",\"orderRef\":\"o\",\"userId\":\"u\",\"at\":\"" + now + "\"}";
+        double countedBefore = deadLettersCounted();
         send("SeatHeld", "{broken");
         send("SeatHeld", oldHeld); // from before M4: no expiresAt
         send(confirm());           // a command doesn't belong on this topic
@@ -191,6 +200,7 @@ class OrderFlowIT {
 
         waitUntil(() -> status(orderRef) == AUTHORIZING);
         assertThat(deadLetters(3)).containsExactly("{broken", oldHeld, json.writeValueAsString(confirm()));
+        assertThat(deadLettersCounted()).isEqualTo(countedBefore + 3);
     }
 
     @Test

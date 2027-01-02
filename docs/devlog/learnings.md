@@ -101,3 +101,9 @@
 - **Read the copy first, then the record.** The reconciler reads Redis before MySQL. The other way round, a hold made in between looks as if MySQL never saved it.
 - **Look again at the moment you change something.** What the job read is already a little old, so `restore.lua` checks the seat once more in the same atomic step.
 - **Not every difference should be repaired.** A seat sold in Redis but not in MySQL may be a sale that is halfway. The job counts it and leaves it alone.
+
+## 2027-01-02: M6 Task 2, metrics
+- **A gauge can be out of date without looking wrong.** It keeps its last value even if the job behind it has stopped. A count of finished runs shows whether to believe it.
+- **Register a metric before it happens.** Otherwise "never happened" and "not measured" look the same, because both are missing from the page. Dead letters are the exception here: that counter appears with the first message.
+- **Tests may not export metrics by default.** Spring Boot can switch that off in tests, so ours set `management.prometheus.metrics.export.enabled=true`, and the page works. Not tested without it.
+- **Check the power cable before blaming the code.** The full test run took over 10 minutes on battery, with the CPU at 1500 of 2600 MHz.
